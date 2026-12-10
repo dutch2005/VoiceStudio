@@ -928,6 +928,8 @@
     "guide_pending": "대기 중",
     "flow_reselect_srt": "이 프로젝트에 줄을 가져오려면 SRT를 다시 선택하세요.",
     "guide_continue": "계속",
+    "guide_skip_to_audio": "오디오 생성으로 건너뛰기",
+    "guide_skip_to_export": "내보내기로 건너뛰기",
     "guide_source": "소스 준비",
     "guide_voice": "언어와 목소리",
     "guide_text": "대상 언어 텍스트",

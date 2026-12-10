@@ -942,6 +942,8 @@
     "guide_pending": "待处理",
     "flow_reselect_srt": "请重新选择 SRT，将其字幕行导入此项目。",
     "guide_continue": "继续",
+    "guide_skip_to_audio": "跳至生成音频",
+    "guide_skip_to_export": "跳至导出",
     "guide_source": "准备来源",
     "guide_voice": "语言和声音",
     "guide_text": "目标文本",

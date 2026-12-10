@@ -928,6 +928,8 @@
     "guide_pending": "In behandeling",
     "flow_reselect_srt": "Kies de SRT opnieuw om de regels in dit project te importeren.",
     "guide_continue": "Doorgaan",
+    "guide_skip_to_audio": "Direct naar audio genereren",
+    "guide_skip_to_export": "Direct naar exporteren",
     "guide_source": "Bron voorbereiden",
     "guide_voice": "Taal en stem",
     "guide_text": "Doeltekst",
