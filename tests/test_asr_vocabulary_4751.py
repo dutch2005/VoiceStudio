@@ -110,3 +110,21 @@ async def test_file_transcribe_applies_vocab_without_changing_timestamps(vocabul
     assert result["text"] == "Olaf Hars."
     assert result["segments"] == [{"text": "Olaf Hars", "start": 1.0, "end": 2.0}]
     assert seen == [(True, "Nakamura")]
+
+def test_preferences_route_round_trip(monkeypatch, vocabulary):
+    from api.routers import dictation
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    _, store = vocabulary
+    monkeypatch.setattr(dictation.prefs, "set_", store.__setitem__)
+    app = FastAPI()
+    app.include_router(dictation.router)
+    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+        endpoint = "/dictation/prefs"
+        cfg = "Nakamura\nOlaf Haas -> Olaf Hars"
+        assert client.post(endpoint, json={"asr_vocabulary": cfg}).status_code == 200
+        assert client.get(endpoint).json()["asr_vocabulary"] == cfg
+        assert client.post(endpoint, json={"asr_vocabulary": "Olaf Haas ->"}).status_code == 400
+        assert client.get(endpoint).json()["asr_vocabulary"] == cfg
+        assert client.post(endpoint, json={"asr_vocabulary": ""}).json()["asr_vocabulary"] == ""

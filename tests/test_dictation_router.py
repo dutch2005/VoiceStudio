@@ -171,13 +171,3 @@ def test_readiness_honors_recorder_model_override(client, monkeypatch):
     monkeypatch.setattr(asr_backend, 'asr_model_missing_error', lambda **kw: calls.append(kw))
     assert client.get('/dictation/readiness?model_id=sherpa-zipformer-en-20m').status_code == 200
     assert calls == [{'purpose': 'dictation', 'sherpa_model_id': 'sherpa-zipformer-en-20m'}]
-
-
-def test_asr_vocabulary_is_persisted_validated_and_clearable(client):
-    endpoint = "/dictation/prefs"
-    cfg = "Nakamura\nOlaf Haas -> Olaf Hars"
-    assert client.post(endpoint, json={"asr_vocabulary": cfg}).status_code == 200
-    assert client.get(endpoint).json()["asr_vocabulary"] == cfg
-    assert client.post(endpoint, json={"asr_vocabulary": "Olaf Haas ->"}).status_code == 400
-    assert client.get(endpoint).json()["asr_vocabulary"] == cfg
-    assert client.post(endpoint, json={"asr_vocabulary": ""}).json()["asr_vocabulary"] == ""

@@ -48,6 +48,8 @@ from typing import TYPE_CHECKING, Optional
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from services.asr_vocabulary import Vocabulary
+
 logger = logging.getLogger("omnivoice.asr")
 
 # A single ASR transcribe must never block a request indefinitely. The chunked
@@ -4176,7 +4178,7 @@ def release_reference_asr_now() -> None:
 
 def _transcribe_reference_candidates(
     candidates: list[ASRBackend], audio_path: str, *, release_after: bool = False,
-    vocabulary=None,
+    vocabulary: Vocabulary | None = None,
 ) -> str:
     deferred = _deferred_reference_release.get()
     if deferred is not None:
@@ -4220,7 +4222,7 @@ def _try_reference_candidates(
     candidates: list[ASRBackend], audio_path: str, *, release_after: bool,
     on_failed: "Callable[[ASRBackend], None] | None" = None,
     on_success: "Callable[[ASRBackend], None] | None" = None,
-    vocabulary=None,
+    vocabulary: Vocabulary | None = None,
 ) -> str:
     """First candidate that produces words wins.
 
