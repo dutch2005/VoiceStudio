@@ -510,3 +510,112 @@ def test_saved_profile_instructions_keep_the_reference_for_every_dub_line(
         }
         model = patched_generate({"duration": 6.0, "dubbed_tracks": {}}, body)
         assert model.refs == expected
+
+
+def _write_source_slice(path):
+    import wave
+
+    with wave.open(str(path), "wb") as stream:
+        stream.setnchannels(1)
+        stream.setsampwidth(2)
+        stream.setframerate(8000)
+        stream.writeframes(b"\x00\x01" * (8000 * 3))
+
+
+def test_source_slice_overrides_assigned_voices_with_each_own_clip(patched_generate, tmp_path):
+    import copy
+
+    job = copy.deepcopy(_HEURISTIC_JOB)
+    body = _heuristic_body(voice_match="source_slice")
+    body["segments"] = body["segments"][:2]
+    body["segment_ids"] = ["0", "1"]
+    body["segments"][0]["profile_id"] = "saved-profile"
+    body["segments"][1]["profile_id"] = "auto-seg:0"
+    paths = []
+    for sid in ("0", "1"):
+        clip = tmp_path / f"seg_ref_{sid}.wav"
+        _write_source_slice(clip)
+        paths.append(str(clip))
+        row = body["segments"][int(sid)]
+        job["segment_clones"][sid].update(
+            ref_audio=str(clip), source_start=row["start"], source_end=row["end"],
+        )
+    model = patched_generate(job, body)
+    assert model.refs == [(paths[0], "seg0 ref", False), (paths[1], "seg1 ref", False)]
+
+
+@pytest.mark.parametrize("filename,duration,present", [
+    ("voice_speaker_1.wav", 9.0, True),  # SRT import can carry a pooled fallback.
+    ("seg_ref_0.wav", 1.0, True),
+    ("seg_ref_0.wav", 20.0, True),
+    ("seg_ref_0.wav", float("nan"), True),
+    ("seg_ref_0.wav", 9.0, False),
+    ("seg_ref_0.wav", 9.0, True),  # File exists, but the WAV is corrupt.
+])
+def test_source_slice_refuses_nonown_invalid_or_missing_clips(tmp_path, filename, duration, present):
+    from api.routers.dub_generate import _own_source_slice
+
+    clip = tmp_path / filename
+    if present:
+        clip.touch()
+    job = {"segment_clones": {"0": {"ref_audio": str(clip), "duration": duration,
+                                   "source_start": 0.0, "source_end": duration}}}
+    assert _own_source_slice(job, "0") is None
+
+
+def test_source_slice_rejects_missing_line_before_any_synthesis(patched_generate, tmp_path):
+    import copy
+
+    job = copy.deepcopy(_HEURISTIC_JOB)
+    clip = tmp_path / "seg_ref_0.wav"
+    _write_source_slice(clip)
+    job["segment_clones"]["0"].update(
+        ref_audio=str(clip), source_start=0.0, source_end=3.0,
+    )
+    model = patched_generate(job, _heuristic_body(voice_match="source_slice"))
+    assert model.refs == []
+
+
+def test_source_slice_invalidates_existing_segment_audio():
+    from services.incremental import segment_fingerprint
+
+    seg = {"text": "hola", "profile_id": "auto:speaker_1"}
+    assert segment_fingerprint(seg, voice_match="source_slice") != segment_fingerprint(seg)
+
+
+def test_source_slice_recuts_edited_window_and_rejects_another_speaker(tmp_path):
+    import numpy as np
+    import soundfile as sf
+
+    from api.routers.dub_generate import _source_slice_for_window
+
+    audio = tmp_path / "source.wav"
+    rate = 8000
+    sf.write(audio, np.r_[np.full(2 * rate, .1), np.full(4 * rate, .2),
+                          np.full(3 * rate, .3)], rate)
+    job = {
+        "audio_path": str(audio),
+        "segments": [{"id": "0", "speaker_id": "A", "start": 0.0, "end": 6.0,
+                      "words": [{"text": "old", "start": 0.1, "end": 0.3},
+                                {"text": "kept", "start": 3.8, "end": 4.2}]},
+                     {"id": "1", "speaker_id": "B", "start": 6.0, "end": 9.0}],
+    }
+    reference = _source_slice_for_window(job, "0", 2.0, 6.0, str(tmp_path))
+    assert reference["ref_text"] == "kept"
+    samples, sr = sf.read(reference["ref_audio"])
+    assert sr == rate and len(samples) == 4 * rate
+    assert np.allclose(samples, .2, atol=1e-4)
+    assert _source_slice_for_window(job, "0", 3.0, 7.0, str(tmp_path)) is None
+
+
+def test_source_slice_fingerprint_changes_with_edit_not_numeric_representation():
+    from services.incremental import segment_fingerprint
+
+    first = {"text": "Hola", "start": 1, "end": 4}
+    equivalent = {**first, "start": 1.0, "end": 4.0}
+    edited = {**first, "start": 1.5}
+    assert (segment_fingerprint(first, voice_match="source_slice") ==
+            segment_fingerprint(equivalent, voice_match="source_slice"))
+    assert (segment_fingerprint(first, voice_match="source_slice") !=
+            segment_fingerprint(edited, voice_match="source_slice"))
+    assert segment_fingerprint(first) == segment_fingerprint(edited)

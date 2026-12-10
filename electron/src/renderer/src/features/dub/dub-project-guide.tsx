@@ -62,10 +62,11 @@ export function dubGuideState(
   const voice =
     source &&
     Boolean(code) &&
-    spoken.every((segment) => {
-      const inputs = segmentGenInputs(segment);
-      return Boolean(inputs.profile_id || inputs.instruct?.trim());
-    });
+    ((!session.narration?.enabled && session.voiceMatch === 'source_slice') ||
+      spoken.every((segment) => {
+        const inputs = segmentGenInputs(segment);
+        return Boolean(inputs.profile_id || inputs.instruct?.trim());
+      }));
   // After a target-language subtitle import the lines hold that language, not
   // the media's, so only it counts as already-written target text.
   const textLanguages = session.subtitleTargetLang

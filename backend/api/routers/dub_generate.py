@@ -489,6 +489,95 @@ def _ref_within_limit(info) -> bool:
     return bool(info) and float(info.get("duration") or 0.0) <= MAX_REF_DURATION_S
 
 
+_SOURCE_SLICE_MISSING = (
+    "This cue has no usable source slice. Prepare the source again, edit the "
+    "cue to include a clean 3–15 second reference, or choose another Voice Match mode."
+)
+
+
+def _own_source_slice(job: dict, segment_id: str | None) -> dict | None:
+    """Only take this cue's prepared clip, not pooled references carried by SRT import."""
+    from services.speaker_clone import MAX_REF_DURATION_S, MIN_SEGMENT_REF_DURATION_S
+
+    if segment_id is None:
+        return None
+    info = (job.get("segment_clones") or {}).get(str(segment_id))
+    if not isinstance(info, dict):
+        return None
+    path = info.get("ref_audio")
+    duration = info.get("duration")
+    if not (isinstance(path, str) and os.path.basename(path).startswith("seg_ref_")
+            and isinstance(duration, (int, float))
+            and MIN_SEGMENT_REF_DURATION_S <= duration <= MAX_REF_DURATION_S
+            and os.path.isfile(path)):
+        return None
+    # A stale/empty or truncated WAV must not trip the engine's no-reference
+    # fallback. Prepared clip files are WAV, so this is a header-only check.
+    try:
+        meta = audio_info(path)
+        recorded_start, recorded_end = info.get("source_start"), info.get("source_end")
+        if (meta.sample_rate > 0
+                and MIN_SEGMENT_REF_DURATION_S <= meta.num_frames / meta.sample_rate <= MAX_REF_DURATION_S
+                and isinstance(recorded_start, (int, float))
+                and isinstance(recorded_end, (int, float))
+                and abs(meta.num_frames - (recorded_end - recorded_start) * meta.sample_rate) <= 1
+                and _cached_payload_intact(path, meta)):
+            return info
+    except (OSError, RuntimeError, ValueError):
+        pass
+    return None
+
+
+def _source_slice_for_window(job, sid, start, end, stage_dir):
+    """Match a clipped source window, re-cropping safely when the cue was edited."""
+    import math
+    import soundfile as sf
+    from services.speaker_clone import (
+        MAX_REF_DURATION_S, MIN_SEGMENT_REF_DURATION_S, _overlaps_other_speaker, _text_within,
+    )
+    if (sid is None or start is None or end is None or not math.isfinite(start)
+            or not math.isfinite(end) or start < 0
+            or not MIN_SEGMENT_REF_DURATION_S <= end - start <= MAX_REF_DURATION_S):
+        return None
+    prepared = _own_source_slice(job, sid)
+    if prepared and (prepared.get("source_start"), prepared.get("source_end")) == (start, end):
+        return prepared
+
+    # Legacy clip records do not describe the exact source window, and a
+    # timeline resize can leave their saved paths intact. Recut only from
+    # source media that the existing job has already admitted.
+    rows = job.get("segments") or []
+    row = next((row for row in rows if str(row.get("id")) == str(sid)), None)
+    if row is None:
+        return None
+    source_path = job.get("vocals_path") or job.get("audio_path")
+    if not source_path:
+        return None
+    cue = {**row, "start": start, "end": end}
+    if _overlaps_other_speaker(cue, rows):
+        return None
+    try:
+        with sf.SoundFile(source_path) as source:
+            first, last = round(start * source.samplerate), round(end * source.samplerate)
+            if first < 0 or last > len(source) or last <= first:
+                return None
+            source.seek(first)
+            samples = source.read(last - first, dtype="float32", always_2d=True)
+            if len(samples) != last - first:
+                return None
+            rate = source.samplerate
+        # The validated job's source-language words only. Do not send the
+        # entire earlier transcript for a crop that no longer contains it.
+        transcript = _text_within(row, (start, end))
+        if (row.get("start"), row.get("end")) == (start, end):
+            transcript = transcript or row.get("text_original") or row.get("text")
+        path = os.path.join(stage_dir, f"source_slice_{uuid.uuid4().hex}.wav")
+        sf.write(path, samples.mean(axis=1), rate)
+        return {"ref_audio": path, "ref_text": transcript or None}
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
 def resolve_consistent_ref(job: dict, speaker_key: str, memo: dict | None = None):
     """ONE clone reference for every segment of `speaker_key`.
 
@@ -799,8 +888,11 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
             return [
                 # Edge space is outside the take's fingerprint, so keep it
                 # away from the engine's duration estimate too.
-                prepare_text(segment.text.strip(), segment.target_lang or req.language,
-                             profile_id=segment.profile_id or None)
+                prepare_text(
+                    segment.text.strip(), segment.target_lang or req.language,
+                    profile_id=(None if req.voice_match == "source_slice" and not _narration
+                                else segment.profile_id or None),
+                )
                 for segment in req.segments
             ]
 
@@ -1065,6 +1157,37 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
         # every segment of that speaker for the whole run.
         voice_match = "consistent" if strategy == "narration" else (req.voice_match or "per_line").lower()
         _consistent_ref_memo: dict = {}
+        own_refs: dict[str, dict] = {}
+        if voice_match == "source_slice":
+            # Validate the whole track before the first synthesis or use of
+            # cached audio. A prepared silent line doesn't require a voice.
+            failures = []
+            for index, (segment, spoken) in enumerate(zip(req.segments, spoken_texts)):
+                if not spoken.strip() or (
+                    segment.end - segment.start <= MIN_SPOKEN_SEGMENT_S and not flexible_timing
+                ):
+                    continue
+                sid = seg_ids[index] if index < len(seg_ids) else f"seg_{index}"
+                ref = await asyncio.to_thread(
+                    _source_slice_for_window, job, sid, segment.start, segment.end, stage_dir,
+                )
+                if ref is None:
+                    failures.append({
+                        "segment": index, "cue": index + 1,
+                        "segment_id": sid, "code": "dub_source_slice_missing",
+                    })
+                else:
+                    # Pin it while rendering just like a saved voice profile.
+                    voice_lease.hold(ref["ref_audio"])
+                    own_refs[str(sid)] = ref
+            if failures:
+                detail = {
+                    "type": "error", "error_code": "dub_source_slice_missing",
+                    "segment": failures[0]["segment"], "segment_id": failures[0]["segment_id"],
+                    "issues": failures, "error": _SOURCE_SLICE_MISSING,
+                }
+                yield f"data: {json.dumps(detail)}\n\n"
+                return
         # Strategy-transition guard: concise, stretch_video and smart_fit all
         # re-mix *natural-rate* per-segment WAVs. If the previous run used
         # strict_slot, the on-disk WAVs are slot-squeezed ("slotted") — the
@@ -1103,8 +1226,33 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                     intact = False
                 if not intact:
                     regen_only.add(sid)
+        def _fingerprint_for_segment(index, segment, num_step):
+            return segment_fingerprint({
+                "text": spoken_texts[index],
+                "start": segment.start,
+                "end": segment.end,
+                "target_lang": segment.target_lang,
+                "profile_id": segment.profile_id,
+                "instruct": segment.instruct or req.instruct,
+                "speed": segment.speed if segment.speed is not None else req.speed,
+                "direction": segment.direction,
+                "effect_preset": segment.effect_preset,
+                "num_step": num_step,
+                "guidance_scale": req.guidance_scale,
+            }, track_lang=lang_code, voice_match=voice_match)
+
+        if voice_match == "source_slice" and regen_only is not None:
+            # An intact earlier take from a different mode is not proof of
+            # this cue's source voice. Force those lines back into the plan.
+            hashes = (job.get("seg_hashes_by_lang") or {}).get(lang_code) or {}
+            for index, segment in enumerate(req.segments):
+                sid = seg_ids[index] if index < len(seg_ids) else f"seg_{index}"
+                if (str(sid) in own_refs and hashes.get(str(sid)) !=
+                        _fingerprint_for_segment(index, segment, 8 if req.preview else _job_num_step)):
+                    regen_only.add(sid)
         _validate_render_languages(backend, req, seg_ids, regen_only, spoken_texts,
                                    min_spoken_s=0.0 if flexible_timing else None)
+
         # Manifest: stable segment id per current index. Per-segment WAVs are
         # named by stable id (dub_seg_path) so regen reuses the right audio after
         # reorder; index-keyed readers (preview/export) resolve via this manifest.
@@ -1319,19 +1467,6 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                 "effect_preset": getattr(segment, "effect_preset", None) or "broadcast",
             }
 
-        def _fingerprint_for_segment(index, segment, num_step):
-            return segment_fingerprint({
-                "text": spoken_texts[index],
-                "target_lang": segment.target_lang,
-                "profile_id": segment.profile_id,
-                "instruct": segment.instruct or req.instruct,
-                "speed": segment.speed if segment.speed is not None else req.speed,
-                "direction": segment.direction,
-                "effect_preset": segment.effect_preset,
-                "num_step": num_step,
-                "guidance_scale": req.guidance_scale,
-            }, track_lang=lang_code, voice_match=voice_match)
-
         for i, seg in enumerate(req.segments):
             seg_id = seg_ids[i] if i < len(seg_ids) else f"seg_{i}"
 
@@ -1490,7 +1625,13 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                 # collide with persistent voice_profiles.id values.
                 # Wave 3.2: a per-segment clone ref (cut from this line's own
                 # source audio) takes precedence over the per-speaker clone.
-                if profile_id and profile_id.startswith("auto-seg:"):
+                if voice_match == "source_slice":
+                    info = own_refs[str(effective_seg_id)]
+                    ref_audio = info["ref_audio"]
+                    ref_text = info.get("ref_text")
+                    ref_single_use = True
+                    profile_id = None  # The explicitly chosen mode replaces assignments.
+                elif profile_id and profile_id.startswith("auto-seg:"):
                     sid = profile_id[len("auto-seg:"):]
                     info = (job.get("segment_clones") or {}).get(sid)
                     # voice_match="consistent": an auto-seg binding to the
@@ -2731,17 +2872,18 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
 # and wants to hear the result immediately.
 
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 from fastapi.responses import Response
 import io
 
 
 class SegmentPreviewRequest(BaseModel):
-    # Optional, and only used to label diagnostics: a preview is a "render this
-    # text" call, so it has never needed segment identity. Supplying it makes a
-    # missing-clone warning name the line the user was editing instead of a
-    # bare "preview" (greptile).
+    # Existing previews need no segment ID. Exact source slicing uses it to
+    # resolve this specific line's stored clip.
     segment_id: Optional[str] = None
+    voice_match: Optional[Literal["source_slice"]] = None
+    start: Optional[float] = None
+    end: Optional[float] = None
     text: str
     language: str = "Auto"
     instruct: Optional[str] = None
@@ -2775,8 +2917,11 @@ async def preview_segment(job_id: str, req: SegmentPreviewRequest):
     lang = req.language if req.language != "Auto" else None
     from services.pronunciation import prepare_speech_text
     spoken_text = await asyncio.to_thread(
-        prepare_speech_text, req.text, lang, profile_id=req.profile_id,
+        prepare_speech_text, req.text, lang,
+        profile_id=None if req.voice_match == "source_slice" else req.profile_id,
     )
+
+    own_ref = None
 
     def _gen():
         if not spoken_text.strip():
@@ -2787,7 +2932,11 @@ async def preview_segment(job_id: str, req: SegmentPreviewRequest):
 
         # Resolve profile / auto-clone
         pid = req.profile_id
-        if pid and pid.startswith("auto:"):
+        if own_ref is not None:
+            ref_audio = own_ref["ref_audio"]
+            ref_text = own_ref.get("ref_text")
+            pid = None
+        elif pid and pid.startswith("auto:"):
             key = pid[len("auto:"):]
             info = None
             if (
@@ -2849,10 +2998,22 @@ async def preview_segment(job_id: str, req: SegmentPreviewRequest):
     # Bounded + pool-reset on hang so a wedged preview generate can't starve the
     # GPU pool and brick the backend (#730 class). Length-scaled budget (#1190).
     from services.model_manager import generate_timeout_s
-    audio_tensor = await run_on_gpu_pool_guarded(
-        _gen, what="Dub preview generate",
-        timeout=generate_timeout_s(spoken_text, engine=backend),
-    )
+    with contextlib.ExitStack() as stack:
+        if spoken_text.strip() and req.voice_match == "source_slice":
+            stage_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="dub-audition-"))
+            lease = stack.enter_context(voice_leases.VoiceFileLease())
+            own_ref = await asyncio.to_thread(
+                _source_slice_for_window, job, req.segment_id, req.start, req.end, stage_dir,
+            )
+            if own_ref is None:
+                raise HTTPException(status_code=422, detail={
+                    "code": "dub_source_slice_missing", "message": _SOURCE_SLICE_MISSING,
+                })
+            lease.hold(own_ref["ref_audio"])
+        audio_tensor = await run_on_gpu_pool_guarded(
+            _gen, what="Dub preview generate",
+            timeout=generate_timeout_s(spoken_text, engine=backend),
+        )
 
     sr = backend.sample_rate
     buf = io.BytesIO()

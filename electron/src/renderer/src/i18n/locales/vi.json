@@ -831,6 +831,8 @@
     "voice_match_per_line_title": "Mỗi câu được nhân bản từ đoạn âm thanh nguồn của chính nó. Ngữ điệu khớp nhất theo từng câu, nhưng bản sắc giọng có thể trôi giữa các câu.",
     "voice_match_consistent": "Nhất quán",
     "voice_match_consistent_title": "Mọi câu của một người nói được nhân bản từ một tham chiếu chung (bản sao giọng người nói, hoặc đoạn đơn tốt nhất nếu không có). Bản sắc giọng ổn định hơn trong toàn bộ bản lồng tiếng.",
+    "voice_match_source_slice": "Đoạn nguồn",
+    "voice_match_source_slice_title": "Nhân bản mỗi câu từ đoạn âm thanh nguồn của chính nó. Bỏ qua giọng đã gán và không dùng giọng thay thế.",
     "timing_lip_sync": "Đồng bộ môi",
     "regen_changed": "Regen {{count}} đã thay đổi",
     "install_restart": "{{engine}} đã được cài đặt. Khởi động lại phần phụ trợ để tải nó.",

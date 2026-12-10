@@ -149,3 +149,12 @@ it('counts a project whose only cue is silent as having a source', () => {
   s.segments = [{ ...s.segments[0], text: '', translations: { en: '' } }];
   expect(dubGuideState(s, 'en').completed[0]).toBe(true);
 });
+
+
+it('does not require a separate voice assignment when cloning each source slice', () => {
+  const s = session();
+  s.segments[0].profile_id = undefined;
+  s.voiceMatch = 'source_slice';
+  expect(dubGuideState(s, 'en').voiceReady).toBe(true);
+  expect(dubGuideState(s, 'en').nextStep).toBe('audio');
+});
