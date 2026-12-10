@@ -1251,6 +1251,8 @@
     "narration_sources": "{{count}} source subtitles",
     "audio_only_view": "Audio only",
     "flow_subtitles": "Do you have an SRT?",
+    "srt_original_file": "Original SRT",
+    "srt_translated_file": "Translated SRT",
     "flow_srt_language": "SRT language",
     "flow_summary": "Review preparation",
     "flow_no_processing": "Selecting files starts no processing. Choose the options first.",

@@ -998,6 +998,8 @@
     "narration_sources": "{{count}} legendas de origem",
     "audio_only_view": "Apenas áudio",
     "flow_subtitles": "Tem um SRT?",
+    "srt_original_file": "SRT original",
+    "srt_translated_file": "SRT traduzido",
     "flow_srt_language": "Idioma do SRT",
     "flow_summary": "Rever preparação",
     "flow_no_processing": "Selecionar ficheiros não inicia processamento. Escolha primeiro as opções.",

@@ -1012,6 +1012,8 @@
     "narration_sources": "{{count}} napisów źródłowych",
     "audio_only_view": "Tylko dźwięk",
     "flow_subtitles": "Masz plik SRT?",
+    "srt_original_file": "Oryginalny plik SRT",
+    "srt_translated_file": "Przetłumaczony plik SRT",
     "flow_srt_language": "Język SRT",
     "flow_summary": "Sprawdź przygotowanie",
     "flow_no_processing": "Wybór plików nie uruchamia przetwarzania. Najpierw wybierz opcje.",

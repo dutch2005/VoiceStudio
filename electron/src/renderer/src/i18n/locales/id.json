@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} subtitel sumber",
     "audio_only_view": "Audio saja",
     "flow_subtitles": "Apakah Anda memiliki SRT?",
+    "srt_original_file": "SRT asli",
+    "srt_translated_file": "SRT terjemahan",
     "flow_srt_language": "Bahasa SRT",
     "flow_summary": "Tinjau persiapan",
     "flow_no_processing": "Memilih berkas tidak memulai pemrosesan. Pilih opsinya terlebih dahulu.",
