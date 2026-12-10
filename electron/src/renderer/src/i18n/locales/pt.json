@@ -833,6 +833,8 @@
     "voice_match_per_line_title": "Cada fala é clonada de um clipe do seu próprio áudio de origem. Melhor prosódia por fala, mas a identidade da voz pode variar de fala em fala.",
     "voice_match_consistent": "Consistente",
     "voice_match_consistent_title": "Todas as falas de um falante são clonadas de uma referência compartilhada (o clone do falante ou o melhor clipe único quando não houver). Identidade de voz mais estável em toda a dublagem.",
+    "voice_match_source_slice": "Clipe de origem",
+    "voice_match_source_slice_title": "Clone cada fala a partir do seu próprio clipe de origem. Ignora as vozes atribuídas e nunca usa outra voz.",
     "timing_lip_sync": "Sincronização labial",
     "regen_changed": "Regeneração {{count}} alterada",
     "install_restart": "{{engine}} instalado. Reinicie o back-end para carregá-lo.",

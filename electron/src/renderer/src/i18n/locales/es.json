@@ -833,6 +833,8 @@
     "voice_match_per_line_title": "Cada línea se clona desde un clip de su propio audio original. La mejor prosodia por línea, pero la identidad de la voz puede variar de línea a línea.",
     "voice_match_consistent": "Consistente",
     "voice_match_consistent_title": "Todas las líneas de un hablante se clonan desde una referencia compartida (el clon del hablante o el mejor clip individual si no existe). Identidad de voz más estable en todo el doblaje.",
+    "voice_match_source_slice": "Clip de origen",
+    "voice_match_source_slice_title": "Clona cada línea desde su propio clip de origen. Omite las voces asignadas y nunca usa otra voz.",
     "timing_lip_sync": "Sincronización labial",
     "regen_changed": "Regeneración {{count}} cambiada",
     "install_restart": "{{engine}} instalado. Reinicie el backend para cargarlo.",

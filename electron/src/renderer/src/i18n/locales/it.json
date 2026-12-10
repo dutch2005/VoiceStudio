@@ -833,6 +833,8 @@
     "voice_match_per_line_title": "Ogni battuta viene clonata da un clip del proprio audio sorgente. Migliore prosodia per battuta, ma l'identità della voce può variare da battuta a battuta.",
     "voice_match_consistent": "Coerente",
     "voice_match_consistent_title": "Tutte le battute di un parlante vengono clonate da un riferimento condiviso (il clone del parlante o il miglior clip singolo se assente). Identità vocale più stabile in tutto il doppiaggio.",
+    "voice_match_source_slice": "Clip sorgente",
+    "voice_match_source_slice_title": "Clona ogni battuta dalla sua clip sorgente. Ignora le voci assegnate e non le sostituisce con altre.",
     "timing_lip_sync": "Sincronizzazione labiale",
     "regen_changed": "Rigenerazione {{count}} modificata",
     "install_restart": "{{engine}} installato. Riavvia il backend per caricarlo.",
