@@ -280,3 +280,17 @@ it('does not silently replace the other role while staging subtitle-only materia
   expect(screen.getByLabelText('dub.srt_original_file')).toBeDisabled();
   expect(screen.getByLabelText('dub.srt_translated_file')).not.toBeDisabled();
 });
+
+it('can clear a subtitle-only candidate and reselect the correct role without importing', () => {
+  const { container, onSubtitles } = setup();
+  pick(container, 'translated');
+  expect(screen.getByLabelText('dub.srt_original_file')).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'common.clear: translated.srt' }));
+  expect(screen.getByLabelText('dub.srt_original_file')).not.toBeDisabled();
+  expect(screen.getByLabelText('dub.srt_translated_file')).not.toBeDisabled();
+  const original = pick(container, 'srt');
+  expect(dubInputSelection.state).toMatchObject({
+    captions: original, subtitlesInTarget: false, srtLanguageChosen: true,
+  });
+  expect(onSubtitles).not.toHaveBeenCalled();
+});

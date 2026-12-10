@@ -181,12 +181,26 @@ export function DubSourcePanel({
               />
             </label>
             {filename && <p className="break-all text-xs">{filename}</p>}
-            {translated && selected.translatedCaptions && (
+            {((translated && selected.translatedCaptions) || (!canPair && filename)) && (
               <Button
                 size="xs"
                 variant="ghost"
                 disabled={locked}
-                onClick={() => setDubInputSelection({ translatedCaptions: undefined })}
+                aria-label={t('common.clear') + ': ' + filename}
+                onClick={() =>
+                  setDubInputSelection(
+                    !canPair
+                      ? {
+                          captions: undefined,
+                          translatedCaptions: undefined,
+                          subtitlesInTarget: false,
+                          srtChoice: undefined,
+                          srtLanguageChosen: false,
+                          step: 0,
+                        }
+                      : { translatedCaptions: undefined },
+                  )
+                }
               >
                 {t('common.clear')}
               </Button>

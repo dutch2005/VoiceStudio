@@ -173,6 +173,8 @@ original recording, choose the source and target languages, and use the two
 separate **Original SRT** and **Translated SRT** file inputs. With a recording,
 either subtitle file can be selected first. A translated SRT by itself is
 also supported and skips translation; a pair needs a recording.
+If you choose the wrong field for a subtitle-only project, clear the pending
+file and select it in the correct field before preparing the project.
 Use one translated cue per source cue, in the same order with overlapping
 timestamps. Within each file, keep cues in time order without overlaps. Cue numbers can skip values in numbered, blank-separated SRT blocks.
 Review both filenames before preparing the project. If you reload after media
