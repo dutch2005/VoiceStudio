@@ -131,6 +131,9 @@ class _QwenPromptedCUDA(QwenCUDABackend):
     """Voice variants that do not use Base-only reference conditioning."""
 
     supports_cloning = False
+    # Both variants accept native prose; only CustomVoice takes it as style
+    # applied to a built-in timbre rather than as the design itself.
+    supports_instruct = True
 
     @classmethod
     def _checkpoint_error(cls):

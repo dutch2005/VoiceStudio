@@ -224,4 +224,6 @@ def test_qwen_variants_resolve_by_engine_id():
     assert design.supports_voice_design is True
     assert custom.supports_voice_design is False
     assert custom.supports_preset_style is True
+    assert design.supports_instruct is True
+    assert custom.supports_instruct is True
     assert "Vivian" in custom.PRESET_VOICES
