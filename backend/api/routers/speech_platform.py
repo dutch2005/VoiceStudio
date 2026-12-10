@@ -12,6 +12,8 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from core.version import APP_VERSION
+from services.expression import native_reaction_tags_by_engine
+from services.ssml_lite import EMPHASIS_SPEED, FAST_SPEED, SLOW_SPEED
 
 router = APIRouter(tags=["Speech Platform"])
 
@@ -40,6 +42,25 @@ class StreamOutputCapability(BaseModel):
     final_kinds: list[str]
 
 
+class InlineTagCapabilities(BaseModel):
+    # The OpenAI-compatible synthesis path is not a Generate markup contract.
+    applies_to: list[str] = Field(default_factory=lambda: [
+        "POST /generate", "MCP generate_speech",
+    ])
+    common: list[str] = Field(default_factory=lambda: [
+        "[pause]", "[pause Nms]", "[pause Ns]",
+        "[slow]…[/slow]", "[fast]…[/fast]", "[emphasis]…[/emphasis]",
+        "[spell]…[/spell]",
+    ])
+    speed_multipliers: dict[str, float] = Field(default_factory=lambda: {
+        "slow": SLOW_SPEED, "fast": FAST_SPEED, "emphasis": EMPHASIS_SPEED,
+    })
+    native_reactions_by_engine: dict[str, list[str]] = Field(
+        default_factory=native_reaction_tags_by_engine,
+    )
+    unknown: Literal["passed_through"] = "passed_through"
+
+
 class SpeechFeatureCapabilities(BaseModel):
     batch_transcription: bool = True
     streaming_transcription: bool = True
@@ -50,6 +71,7 @@ class SpeechFeatureCapabilities(BaseModel):
     local_refinement: bool = True
     acoustic_echo_cancellation: bool = True
     native_dictation_control: bool = False
+    inline_tags: InlineTagCapabilities = Field(default_factory=InlineTagCapabilities)
 
 
 class SpeechAuthCapabilities(BaseModel):
