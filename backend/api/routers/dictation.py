@@ -25,15 +25,15 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from typing import Literal, Optional
 
-from api.dependencies import require_local
+from api.dependencies import has_direct_desktop_authority, require_local
 from api.public_engine_metadata import public_unavailability
 from core import prefs
 from services import sherpa_dictation as sd
-from services.asr_vocabulary import PREF_KEY as VOCABULARY_KEY, local_prompt, parse_vocabulary, saved_vocabulary
+from services.asr_vocabulary import PREF_KEY as VOCABULARY_KEY, Vocabulary, local_prompt, parse_vocabulary
 
 router = APIRouter()
 logger = logging.getLogger("omnivoice.dictation")
@@ -58,28 +58,31 @@ def dictation_prompt() -> str:
     return value.strip()[:MAX_PROMPT_CHARS]
 
 
-def dictation_transcribe_kwargs(backend) -> dict:
+def dictation_transcribe_kwargs(backend, *, vocabulary: Vocabulary | None = None) -> dict:
     from services.asr_backend import transcribe_request_kwargs
 
-    hint = ", ".join(filter(None, (dictation_prompt(), local_prompt(backend, saved_vocabulary()))))
+    saved_hint = local_prompt(backend, vocabulary) if vocabulary else ""
+    hint = ", ".join(filter(None, (dictation_prompt(), saved_hint)))
     return transcribe_request_kwargs(backend, {"initial_prompt": hint[:MAX_PROMPT_CHARS] or None})
 
 
-def _read_prefs() -> dict:
+def _read_prefs(*, include_vocabulary: bool = False) -> dict:
     mid = prefs.get(PREF_MODEL_ID, sd.DEFAULT_MODEL_ID)
     if not sd.is_sherpa_model(mid):
         mid = sd.DEFAULT_MODEL_ID
     mode = prefs.get(PREF_MODE, _DEFAULT_MODE)
     if mode not in _VALID_MODES:
         mode = _DEFAULT_MODE
-    vocabulary_text = prefs.get(VOCABULARY_KEY, "")
-    return {
+    result = {
         "enabled": bool(prefs.get(PREF_ENABLED, _DEFAULT_ENABLED)),
         "mode": mode,
         "model_id": mid,
         "prompt": dictation_prompt(),
-        "asr_vocabulary": vocabulary_text if isinstance(vocabulary_text, str) else "",
     }
+    if include_vocabulary:
+        raw = prefs.get(VOCABULARY_KEY, "")
+        result["asr_vocabulary"] = raw if isinstance(raw, str) else ""
+    return result
 
 
 @router.get("/dictation/models", dependencies=[Depends(require_local)])
@@ -131,8 +134,8 @@ def dictation_readiness(
 
 
 @router.get("/dictation/prefs", dependencies=[Depends(require_local)])
-def get_dictation_prefs():
-    return _read_prefs()
+def get_dictation_prefs(request: Request):
+    return _read_prefs(include_vocabulary=has_direct_desktop_authority(request))
 
 
 class DictationPrefsUpdate(BaseModel):
@@ -144,11 +147,14 @@ class DictationPrefsUpdate(BaseModel):
 
 
 @router.post("/dictation/prefs", dependencies=[Depends(require_local)])
-def set_dictation_prefs(req: DictationPrefsUpdate):
+def set_dictation_prefs(req: DictationPrefsUpdate, request: Request = None):
     """Persist any subset of the dictation prefs. Validates the values so a
     bad one can't wedge the capture engine."""
     canonical = None
+    local = has_direct_desktop_authority(request)
     if req.asr_vocabulary is not None:
+        if not local:
+            raise HTTPException(status_code=403, detail="desktop origin required")
         try:
             parse_vocabulary(req.asr_vocabulary)
         except ValueError as exc:
@@ -209,4 +215,4 @@ def set_dictation_prefs(req: DictationPrefsUpdate):
         prefs.set_(PREF_PROMPT, prompt)
     if req.asr_vocabulary is not None:
         prefs.set_(VOCABULARY_KEY, req.asr_vocabulary.strip())
-    return _read_prefs()
+    return _read_prefs(include_vocabulary=local)

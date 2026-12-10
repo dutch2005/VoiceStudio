@@ -201,33 +201,35 @@ export function ShortcutSettings() {
             </span>
           )}
         </SettingsRow>
-        <SettingsRow
-          id="asr-vocabulary"
-          title={t('voicePanel.vocabulary_label')}
-          descriptionOnDemand
-          description={t('voicePanel.vocabulary_sub')}
-        >
-          <Textarea
-            aria-labelledby="asr-vocabulary"
-            maxLength={4096}
-            className="min-h-20 w-full @2xl:w-96"
-            value={vocab}
-            disabled={busy || !prefs.data}
-            onChange={(event) =>
-              setVocabDraft(event.target.value === storedVocab ? null : event.target.value)
-            }
-          />
-          {vocab.trim() !== storedVocab && (
-            <Button size="sm" disabled={busy || !prefs.data} onClick={() => void storeVocabulary()}>
-              {t('common.save')}
-            </Button>
-          )}
-          {vocabError && (
-            <span role="alert" className="text-xs text-destructive">
-              {t('common.error')}
-            </span>
-          )}
-        </SettingsRow>
+        {typeof prefs.data?.asr_vocabulary === 'string' && (
+          <SettingsRow
+            id="asr-vocabulary"
+            title={t('voicePanel.vocabulary_label')}
+            descriptionOnDemand
+            description={t('voicePanel.vocabulary_sub')}
+          >
+            <Textarea
+              aria-labelledby="asr-vocabulary"
+              maxLength={4096}
+              className="min-h-20 w-full @2xl:w-96"
+              value={vocab}
+              disabled={busy || !prefs.data}
+              onChange={(event) =>
+                setVocabDraft(event.target.value === storedVocab ? null : event.target.value)
+              }
+            />
+            {vocab.trim() !== storedVocab && (
+              <Button size="sm" disabled={busy || !prefs.data} onClick={() => void storeVocabulary()}>
+                {t('common.save')}
+              </Button>
+            )}
+            {vocabError && (
+              <span role="alert" className="text-xs text-destructive">
+                {t('common.error')}
+              </span>
+            )}
+          </SettingsRow>
+        )}
         {api && (
           <>
             {/* The shortcut, its check and the buttons that change it share one row. */}

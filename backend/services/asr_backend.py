@@ -4301,7 +4301,9 @@ def _discover_reference_candidates() -> list[ASRBackend]:
     return candidates
 
 
-def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str | None:
+def transcribe_reference(
+    audio_path: str, *, release_after: bool = False, vocabulary: Vocabulary | None = None,
+) -> str | None:
     """Transcribe a voice-clone reference clip with the active ASR backend.
 
     Voice cloning without a user-supplied transcript used to fall through to
@@ -4320,7 +4322,8 @@ def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str
     import hashlib
     from services.asr_vocabulary import saved_vocabulary
 
-    vocabulary = saved_vocabulary()
+    if vocabulary is None:
+        vocabulary = saved_vocabulary()
     fingerprint = _ref_audio_fingerprint(audio_path)
     if fingerprint is not None and vocabulary.hint:
         fingerprint += ":" + hashlib.sha256(vocabulary.hint.encode("utf-8")).hexdigest()

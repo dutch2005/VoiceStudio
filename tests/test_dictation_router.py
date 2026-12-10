@@ -26,7 +26,7 @@ def client(monkeypatch):
     from api.routers import dictation as dr
     monkeypatch.setattr(dr.prefs, "get", lambda k, d=None: store.get(k, d))
     monkeypatch.setattr(dr.prefs, "set_", lambda k, v: store.__setitem__(k, v))
-    c = TestClient(app, client=("127.0.0.1", 50000))
+    c = TestClient(app, client=("127.0.0.1", 50000), base_url="http://localhost")
     c._store = store
     return c
 

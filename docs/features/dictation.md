@@ -47,9 +47,13 @@ run once on complete words or phrases, with longer phrases taking precedence.
 Up to 64 entries, 160 characters per entry and 4096 characters total are accepted.
 
 Corrections work offline even when the recognizer does not support hints,
-including Parakeet and WhisperX. They apply to desktop dictation finals, file transcription
-and new, automatically transcribed voice references. They do not change
-timestamps, previously saved transcriptions, manually provided reference text,
+including Parakeet and WhisperX. They apply to direct desktop dictation
+and file transcription, and to newly transcribed voice references. Remote
+consumer transcription and delegated HTTP MCP do not read or apply desktop
+vocabulary. A phrase spanning two timed segments can be corrected in the
+untimed full transcript; segment text is corrected only within the same
+segment, without changing its timestamps. Rules do not change previously
+saved transcriptions, manually provided reference text,
 or the TTS pronunciation dictionary. The existing dictation-only hint and the
 OpenAI-compatible transcription request contract remain separate. Saved
 vocabulary hints are never sent to third-party ASR; explicit remote

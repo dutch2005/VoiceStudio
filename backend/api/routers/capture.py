@@ -21,8 +21,10 @@ import os
 import tempfile
 import time
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from api.dependencies import consumer_generation, require_consumer_reads_admin_writes
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from api.dependencies import (
+    consumer_generation, has_direct_desktop_authority, require_consumer_reads_admin_writes,
+)
 from typing import Optional
 from core.upload_copy import copy_upload
 from core.path_security import upload_suffix
@@ -62,6 +64,7 @@ async def transcribe_audio(
     dictation: Optional[str] = Form(None),
     diarize: Optional[str] = Form(None),
     num_speakers: Optional[str] = Form(None),
+    request: Request = None,
 ):
     """Transcribe an audio file to text.
 
@@ -84,7 +87,7 @@ async def transcribe_audio(
               saved vocabulary hint is passed to engines that accept a
               prompt. This additional dictation-only hint is off by default
               and ignored in 'reference' mode. The shared ASR vocabulary is
-              separate and applies to locally supported adapters.
+              separate and only applies to direct desktop requests.
 
         diarize: Opt-in speaker identification ('accurate' mode only, which
               is the mode with segment timings). Each segment gains a
@@ -174,14 +177,15 @@ async def transcribe_audio(
                 detail={**missing, "message": asr_model_missing_detail(missing)},
             )
 
-        from services.asr_vocabulary import local_prompt, saved_vocabulary
-        vocabulary = await asyncio.to_thread(saved_vocabulary)
+        from services.asr_vocabulary import Vocabulary, local_prompt, saved_vocabulary
+        vocabulary = (await asyncio.to_thread(saved_vocabulary)
+                      if has_direct_desktop_authority(request) else Vocabulary())
         apply_hint = _truthy(dictation) and requested_mode != "reference"
 
         def _hint_kwargs(backend) -> dict:
             if apply_hint:
                 from api.routers.dictation import dictation_transcribe_kwargs
-                return dictation_transcribe_kwargs(backend)
+                return dictation_transcribe_kwargs(backend, vocabulary=vocabulary)
             from services.asr_backend import transcribe_request_kwargs
             return transcribe_request_kwargs(
                 backend, {"initial_prompt": local_prompt(backend, vocabulary) or None},
@@ -190,7 +194,7 @@ async def transcribe_audio(
         def _run():
             if reference_fallback:
                 from services.asr_backend import transcribe_reference
-                return {"text": transcribe_reference(tmp.name) or ""}, "reference", None
+                return {"text": transcribe_reference(tmp.name, vocabulary=vocabulary) or ""}, "reference", None
             if use_active_asr:
                 # Accurate mode: full WhisperX with forced alignment —
                 # for when the user explicitly wants word-level timing.
@@ -367,6 +371,7 @@ async def transcribe_audio(
             from services.dictation_cleanup import polish_dictation
             full_text = await asyncio.to_thread(
                 polish_dictation, full_text, result.get("language") or language,
+                vocabulary=vocabulary,
             )
         else:
             full_text = polish_text(full_text if reference_fallback else vocabulary.correct(full_text))
@@ -408,6 +413,9 @@ async def transcribe_audio(
             {
                 "start": _timing(s.get("start", 0)),
                 "end": _timing(s.get("end", 0)),
+                # Keep segment boundaries authoritative. A phrase spanning
+                # segments can change the aggregate text, but not move words
+                # to a different timestamp or rewrite parts in isolation.
                 "text": vocabulary.correct(s.get("text", "").strip()),
             }
             for s in segments

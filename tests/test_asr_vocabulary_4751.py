@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import io
 from types import SimpleNamespace
 
 import pytest
@@ -44,7 +43,11 @@ def test_hint_is_not_forwarded_to_remote_or_unsupported_backends(vocabulary):
 def test_dictation_final_applies_saved_corrections_without_llm(vocabulary):
     from services.dictation_cleanup import polish_dictation
 
-    assert polish_dictation("Olaf Haas", "de", spoken_punctuation=False) == "Olaf Hars."
+    av, _ = vocabulary
+    assert polish_dictation("Olaf Haas", "de", spoken_punctuation=False) == "Olaf Haas."
+    assert polish_dictation(
+        "Olaf Haas", "de", spoken_punctuation=False, vocabulary=av.saved_vocabulary(),
+    ) == "Olaf Hars."
 
 
 def test_new_reference_transcripts_reuse_raw_cache_but_refresh_rules_and_hint(vocabulary, monkeypatch, tmp_path):
@@ -76,11 +79,22 @@ def test_new_reference_transcripts_reuse_raw_cache_but_refresh_rules_and_hint(vo
 
 
 @pytest.mark.asyncio
-async def test_file_transcribe_applies_vocab_without_changing_timestamps(vocabulary, monkeypatch):
-    from fastapi import UploadFile
+@pytest.mark.parametrize(("peer", "base_url", "headers", "local"), [
+    ("127.0.0.1", "http://localhost", {}, True),
+    ("192.0.2.5", "http://studio.example", {"x-omnivoice-pin": "123456"}, False),
+    ("127.0.0.1", "http://localhost", {"x-omnivoice-delegated": "1"}, False),
+    ("127.0.0.1", "http://studio.example", {}, False),
+])
+async def test_file_transcribe_scopes_vocabulary_and_keeps_cue_boundaries(
+    vocabulary, monkeypatch, peer, base_url, headers, local,
+):
+    from fastapi import FastAPI
+    import httpx
     from api.routers import capture
     from services import asr_backend as ab
 
+    av, store = vocabulary
+    store[av.PREF_KEY] = "Nakamura\nOlaf Haas -> Olaf Hars"
     seen = []
 
     class Backend:
@@ -89,7 +103,8 @@ async def test_file_transcribe_applies_vocab_without_changing_timestamps(vocabul
         def transcribe(self, audio, *, word_timestamps, initial_prompt=None):
             seen.append((word_timestamps, initial_prompt))
             return {"text": "Olaf Haas", "language": "de", "segments": [
-                {"text": "Olaf Haas", "start": 1.0, "end": 2.0},
+                {"text": "Olaf", "start": 1.0, "end": 2.0},
+                {"text": "Haas", "start": 2.0, "end": 3.0},
             ]}
 
     async def guard(pool, run, **kwargs):
@@ -102,14 +117,24 @@ async def test_file_transcribe_applies_vocab_without_changing_timestamps(vocabul
     monkeypatch.setattr(ab, "load_active_asr_backend", lambda **kwargs: Backend())
     monkeypatch.setattr(ab, "probe_transcribe_deadline", deadline)
     monkeypatch.setattr(ab, "run_transcribe_guarded", guard)
-    result = await capture.transcribe_audio(
-        UploadFile(filename="source.wav", file=io.BytesIO(b"fixture")),
-        language="de", model=None, mode="accurate", refine=None,
-        dictation=None, diarize=None, num_speakers=None,
-    )
-    assert result["text"] == "Olaf Hars."
-    assert result["segments"] == [{"text": "Olaf Hars", "start": 1.0, "end": 2.0}]
-    assert seen == [(True, "Nakamura")]
+    app = FastAPI()
+    app.include_router(capture.router)
+    app.state.network_share = SimpleNamespace(pin="123456")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, client=(peer, 50000)), base_url=base_url,
+    ) as client:
+        response = await client.post(
+            "/transcribe", headers=headers, data={"mode": "accurate", "language": "de"},
+            files={"audio": ("source.wav", b"fixture", "audio/wav")},
+        )
+    assert response.status_code == 200
+    result = response.json()
+    assert result["text"] == ("Olaf Hars." if local else "Olaf Haas.")
+    assert result["segments"] == [
+        {"text": "Olaf", "start": 1.0, "end": 2.0},
+        {"text": "Haas", "start": 2.0, "end": 3.0},
+    ]
+    assert seen == [(True, "Nakamura" if local else None)]
 
 def test_preferences_route_round_trip(monkeypatch, vocabulary):
     from api.routers import dictation
@@ -120,11 +145,73 @@ def test_preferences_route_round_trip(monkeypatch, vocabulary):
     monkeypatch.setattr(dictation.prefs, "set_", store.__setitem__)
     app = FastAPI()
     app.include_router(dictation.router)
-    with TestClient(app, client=("127.0.0.1", 50000)) as client:
+    with TestClient(app, client=("127.0.0.1", 50000), base_url="http://localhost") as client:
         endpoint = "/dictation/prefs"
         cfg = "Nakamura\nOlaf Haas -> Olaf Hars"
         assert client.post(endpoint, json={"asr_vocabulary": cfg}).status_code == 200
         assert client.get(endpoint).json()["asr_vocabulary"] == cfg
+        delegated = {"x-omnivoice-delegated": "1"}
+        assert "asr_vocabulary" not in client.get(endpoint, headers=delegated).json()
+        assert client.post(endpoint, headers=delegated, json={"asr_vocabulary": ""}).status_code == 403
         assert client.post(endpoint, json={"asr_vocabulary": "Olaf Haas ->"}).status_code == 400
         assert client.get(endpoint).json()["asr_vocabulary"] == cfg
         assert client.post(endpoint, json={"asr_vocabulary": ""}).json()["asr_vocabulary"] == ""
+
+def test_legacy_websocket_polisher_only_uses_vocab_for_direct_desktop(vocabulary):
+    from api.routers.capture_ws import _final_polisher
+    from starlette.websockets import WebSocket
+
+    def connection(peer, host, delegated=False):
+        headers = [(b"host", host.encode())]
+        if delegated:
+            headers.append((b"x-omnivoice-delegated", b"1"))
+        return WebSocket({
+            "type": "websocket", "scheme": "ws", "path": "/ws/transcribe",
+            "client": (peer, 50000), "headers": headers, "query_string": b"",
+        }, receive=None, send=None)
+
+    assert _final_polisher(connection("127.0.0.1", "localhost"), "de")("Olaf Haas") == "Olaf Hars."
+    assert _final_polisher(connection("192.0.2.5", "studio.example"), "de")("Olaf Haas") == "Olaf Haas."
+    assert _final_polisher(connection("127.0.0.1", "localhost", True), "de")("Olaf Haas") == "Olaf Haas."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("local", [True, False])
+async def test_reference_fallback_does_not_bypass_desktop_vocabulary_scope(vocabulary, monkeypatch, local):
+    import httpx
+    from fastapi import FastAPI
+    from api.routers import capture
+    from services import asr_backend as ab
+
+    seen = []
+
+    def read_reference(_path, *, vocabulary):
+        seen.append(vocabulary.hint)
+        return vocabulary.correct("Olaf Haas")
+
+    async def guard(pool, run, **kwargs):
+        return run()
+
+    async def deadline(*args, **kwargs):
+        return 0
+
+    monkeypatch.setattr(ab, "asr_model_missing_error", lambda **kwargs: {"reason": "missing"})
+    monkeypatch.setattr(ab, "reference_asr_installed", lambda: True)
+    monkeypatch.setattr(ab, "transcribe_reference", read_reference)
+    monkeypatch.setattr(ab, "probe_transcribe_deadline", deadline)
+    monkeypatch.setattr(ab, "run_transcribe_guarded", guard)
+    app = FastAPI()
+    app.include_router(capture.router)
+    app.state.network_share = SimpleNamespace(pin="123456")
+    peer = "127.0.0.1" if local else "192.0.2.5"
+    base = "http://localhost" if local else "http://studio.example"
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app, client=(peer, 50000)), base_url=base,
+    ) as client:
+        response = await client.post(
+            "/transcribe", headers={"x-omnivoice-pin": "123456"},
+            data={"mode": "reference"}, files={"audio": ("source.wav", b"fixture", "audio/wav")},
+        )
+    assert response.status_code == 200
+    assert response.json()["text"] == ("Olaf Hars." if local else "Olaf Haas.")
+    assert seen == ["Nakamura" if local else ""]
