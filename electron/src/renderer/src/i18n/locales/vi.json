@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} phụ đề nguồn",
     "audio_only_view": "Chỉ âm thanh",
     "flow_subtitles": "Bạn có tệp SRT không?",
+    "srt_original_file": "SRT gốc",
+    "srt_translated_file": "SRT đã dịch",
     "flow_srt_language": "Ngôn ngữ SRT",
     "flow_summary": "Kiểm tra chuẩn bị",
     "flow_no_processing": "Chọn tệp không bắt đầu xử lý. Hãy chọn các tùy chọn trước.",

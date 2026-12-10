@@ -1251,6 +1251,8 @@
     "narration_sources": "{{count}} subtítulos de orixe",
     "audio_only_view": "Só audio",
     "flow_subtitles": "Tes un SRT?",
+    "srt_original_file": "SRT orixinal",
+    "srt_translated_file": "SRT traducido",
     "flow_srt_language": "Idioma do SRT",
     "flow_summary": "Revisar preparación",
     "flow_no_processing": "Escoller ficheiros non inicia procesos. Primeiro escolle as opcións.",

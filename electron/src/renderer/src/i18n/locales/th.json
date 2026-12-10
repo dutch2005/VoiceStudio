@@ -996,6 +996,8 @@
     "narration_sources": "คำบรรยายต้นฉบับ {{count}} ช่วง",
     "audio_only_view": "เสียงเท่านั้น",
     "flow_subtitles": "มีไฟล์ SRT หรือไม่?",
+    "srt_original_file": "SRT ต้นฉบับ",
+    "srt_translated_file": "SRT ที่แปลแล้ว",
     "flow_srt_language": "ภาษาของ SRT",
     "flow_summary": "ตรวจสอบการเตรียม",
     "flow_no_processing": "การเลือกไฟล์ยังไม่เริ่มประมวลผล โปรดเลือกตัวเลือกก่อน",

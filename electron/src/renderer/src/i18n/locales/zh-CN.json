@@ -1010,6 +1010,8 @@
     "narration_sources": "{{count}}条源字幕",
     "audio_only_view": "仅音频",
     "flow_subtitles": "有 SRT 文件吗？",
+    "srt_original_file": "原文 SRT",
+    "srt_translated_file": "译文 SRT",
     "flow_srt_language": "SRT 语言",
     "flow_summary": "检查准备内容",
     "flow_no_processing": "选择文件不会开始处理。请先选择选项。",

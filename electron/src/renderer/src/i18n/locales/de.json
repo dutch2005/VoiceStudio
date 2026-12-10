@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} Quelluntertitel",
     "audio_only_view": "Nur Audio",
     "flow_subtitles": "Haben Sie eine SRT-Datei?",
+    "srt_original_file": "Original-SRT",
+    "srt_translated_file": "Übersetzte SRT",
     "flow_srt_language": "Sprache der SRT",
     "flow_summary": "Vorbereitung prüfen",
     "flow_no_processing": "Die Dateiauswahl startet keine Verarbeitung. Wählen Sie zuerst die Optionen.",

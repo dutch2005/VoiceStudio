@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} bronondertitels",
     "audio_only_view": "Alleen audio",
     "flow_subtitles": "Heb je een SRT-bestand?",
+    "srt_original_file": "Origineel SRT-bestand",
+    "srt_translated_file": "Vertaald SRT-bestand",
     "flow_srt_language": "Taal van de SRT",
     "flow_summary": "Voorbereiding controleren",
     "flow_no_processing": "Bestanden kiezen start geen verwerking. Kies eerst de opties.",

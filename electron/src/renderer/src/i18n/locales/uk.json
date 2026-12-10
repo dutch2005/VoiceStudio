@@ -1012,6 +1012,8 @@
     "narration_sources": "{{count}} вихідних субтитрів",
     "audio_only_view": "Лише аудіо",
     "flow_subtitles": "У вас є SRT?",
+    "srt_original_file": "Оригінальний SRT",
+    "srt_translated_file": "Перекладений SRT",
     "flow_srt_language": "Мова SRT",
     "flow_summary": "Перевірити підготовку",
     "flow_no_processing": "Вибір файлів не запускає обробку. Спочатку виберіть параметри.",

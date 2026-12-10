@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} kaynak altyazı",
     "audio_only_view": "Yalnızca ses",
     "flow_subtitles": "SRT dosyanız var mı?",
+    "srt_original_file": "Özgün SRT",
+    "srt_translated_file": "Çevrilmiş SRT",
     "flow_srt_language": "SRT dili",
     "flow_summary": "Hazırlığı incele",
     "flow_no_processing": "Dosya seçmek işlemi başlatmaz. Önce seçenekleri belirleyin.",

@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} källundertexter",
     "audio_only_view": "Endast ljud",
     "flow_subtitles": "Har du en SRT-fil?",
+    "srt_original_file": "Ursprunglig SRT",
+    "srt_translated_file": "Översatt SRT",
     "flow_srt_language": "SRT-filens språk",
     "flow_summary": "Granska förberedelsen",
     "flow_no_processing": "Filval startar ingen bearbetning. Välj alternativen först.",
