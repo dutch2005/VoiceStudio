@@ -498,6 +498,12 @@ _SOURCE_SLICE_MISSING = (
 )
 
 
+def _source_slice_frames_within_limits(frames: int, rate: int) -> bool:
+    from services.speaker_clone import MAX_REF_DURATION_S, MIN_SEGMENT_REF_DURATION_S
+
+    return rate > 0 and MIN_SEGMENT_REF_DURATION_S * rate <= frames <= MAX_REF_DURATION_S * rate
+
+
 def _own_source_slice(job: dict, segment_id: str | None) -> dict | None:
     """Only take this cue's prepared clip, not pooled references carried by SRT import."""
     from services.speaker_clone import MAX_REF_DURATION_S, MIN_SEGMENT_REF_DURATION_S
@@ -519,8 +525,7 @@ def _own_source_slice(job: dict, segment_id: str | None) -> dict | None:
     try:
         meta = audio_info(path)
         recorded_start, recorded_end = info.get("source_start"), info.get("source_end")
-        if (meta.sample_rate > 0
-                and MIN_SEGMENT_REF_DURATION_S <= meta.num_frames / meta.sample_rate <= MAX_REF_DURATION_S
+        if (_source_slice_frames_within_limits(meta.num_frames, meta.sample_rate)
                 and isinstance(recorded_start, (int, float))
                 and isinstance(recorded_end, (int, float))
                 and abs(meta.num_frames - (recorded_end - recorded_start) * meta.sample_rate) <= 1
@@ -535,12 +540,12 @@ def _source_slice_for_window(job, sid, start, end, stage_dir):
     """Match a clipped source window, re-cropping safely when the cue was edited."""
     import math
     import soundfile as sf
-    from services.speaker_clone import (
-        MAX_REF_DURATION_S, MIN_SEGMENT_REF_DURATION_S, _overlaps_other_speaker, _text_within,
-    )
+    from services.speaker_clone import _overlaps_other_speaker, _text_within
+
+    # Compare duration in frames, not by subtracting fractional-second
+    # timestamps: an exact 3 s or 15 s subtitle cue can round outside.
     if (sid is None or start is None or end is None or not math.isfinite(start)
-            or not math.isfinite(end) or start < 0
-            or not MIN_SEGMENT_REF_DURATION_S <= end - start <= MAX_REF_DURATION_S):
+            or not math.isfinite(end) or start < 0 or end <= start):
         return None
     prepared = _own_source_slice(job, sid)
     if prepared and (prepared.get("source_start"), prepared.get("source_end")) == (start, end):
@@ -562,7 +567,8 @@ def _source_slice_for_window(job, sid, start, end, stage_dir):
     try:
         with sf.SoundFile(source_path) as source:
             first, last = round(start * source.samplerate), round(end * source.samplerate)
-            if first < 0 or last > len(source) or last <= first:
+            if (first < 0 or last > len(source)
+                    or not _source_slice_frames_within_limits(last - first, source.samplerate)):
                 return None
             source.seek(first)
             samples = source.read(last - first, dtype="float32", always_2d=True)
@@ -577,7 +583,7 @@ def _source_slice_for_window(job, sid, start, end, stage_dir):
         path = os.path.join(stage_dir, f"source_slice_{uuid.uuid4().hex}.wav")
         sf.write(path, samples.mean(axis=1), rate)
         return {"ref_audio": path, "ref_text": transcript or None}
-    except (OSError, RuntimeError, ValueError):
+    except (OSError, OverflowError, RuntimeError, ValueError):
         return None
 
 
