@@ -1183,6 +1183,8 @@
     "guide_pending": "Pending",
     "flow_reselect_srt": "Choose the SRT again to import its lines into this project.",
     "guide_continue": "Continue",
+    "guide_skip_to_audio": "Skip to audio generation",
+    "guide_skip_to_export": "Skip to export",
     "guide_source": "Prepare source",
     "guide_voice": "Language and voice",
     "guide_text": "Target text",

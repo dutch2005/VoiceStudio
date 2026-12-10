@@ -1183,6 +1183,8 @@
     "guide_pending": "Pendente",
     "flow_reselect_srt": "Escolle de novo o SRT para importar as súas liñas neste proxecto.",
     "guide_continue": "Continuar",
+    "guide_skip_to_audio": "Saltar á xeración de audio",
+    "guide_skip_to_export": "Saltar á exportación",
     "guide_source": "Preparar orixe",
     "guide_voice": "Idioma e voz",
     "guide_text": "Texto de destino",

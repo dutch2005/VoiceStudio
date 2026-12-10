@@ -928,6 +928,8 @@
     "guide_pending": "बाकी",
     "flow_reselect_srt": "इस प्रोजेक्ट में इसकी पंक्तियाँ आयात करने के लिए SRT फिर से चुनें।",
     "guide_continue": "जारी रखें",
+    "guide_skip_to_audio": "ऑडियो बनाने पर जाएँ",
+    "guide_skip_to_export": "निर्यात पर जाएँ",
     "guide_source": "स्रोत तैयार करें",
     "guide_voice": "भाषा और आवाज़",
     "guide_text": "लक्ष्य पाठ",

@@ -928,6 +928,8 @@
     "guide_pending": "Väntar",
     "flow_reselect_srt": "Välj SRT-filen igen för att importera raderna till det här projektet.",
     "guide_continue": "Fortsätt",
+    "guide_skip_to_audio": "Hoppa till ljudgenerering",
+    "guide_skip_to_export": "Hoppa till export",
     "guide_source": "Förbered källa",
     "guide_voice": "Språk och röst",
     "guide_text": "Måltext",

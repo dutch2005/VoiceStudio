@@ -928,6 +928,8 @@
     "guide_pending": "Ausstehend",
     "flow_reselect_srt": "Wähle die SRT-Datei erneut, um ihre Zeilen in dieses Projekt zu importieren.",
     "guide_continue": "Weiter",
+    "guide_skip_to_audio": "Zur Audioerstellung springen",
+    "guide_skip_to_export": "Zum Export springen",
     "guide_source": "Quelle vorbereiten",
     "guide_voice": "Sprache und Stimme",
     "guide_text": "Zieltext",

@@ -928,6 +928,8 @@
     "guide_pending": "Đang chờ",
     "flow_reselect_srt": "Chọn lại tệp SRT để nhập các dòng vào dự án này.",
     "guide_continue": "Tiếp tục",
+    "guide_skip_to_audio": "Chuyển thẳng đến bước tạo âm thanh",
+    "guide_skip_to_export": "Chuyển thẳng đến bước xuất",
     "guide_source": "Chuẩn bị nguồn",
     "guide_voice": "Ngôn ngữ và giọng",
     "guide_text": "Văn bản đích",
