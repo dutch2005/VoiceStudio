@@ -4441,8 +4441,8 @@ _ENGINE_DOCS: dict[str, str] = {
     "audiocpp-drama3":      "docs/engines/audio-cpp.md",
     "cosyvoice-gguf":       "docs/engines/cosyvoice-gguf.md",
     "qwen3-tts":            "docs/engines/mlx-audio.md",
-    "qwen3-tts-design":     "docs/engines/mlx-audio.md#optional-cuda-adapter",
-    "qwen3-tts-custom":     "docs/engines/mlx-audio.md#optional-cuda-adapter",
+    "qwen3-tts-design":     "docs/engines/mlx-audio.md",
+    "qwen3-tts-custom":     "docs/engines/mlx-audio.md",
 }
 
 
