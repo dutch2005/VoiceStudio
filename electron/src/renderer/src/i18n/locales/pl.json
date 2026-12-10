@@ -944,6 +944,8 @@
     "guide_pending": "Oczekujące",
     "flow_reselect_srt": "Wybierz ponownie plik SRT, aby zaimportować jego wiersze do tego projektu.",
     "guide_continue": "Kontynuuj",
+    "guide_skip_to_audio": "Przejdź do generowania dźwięku",
+    "guide_skip_to_export": "Przejdź do eksportu",
     "guide_source": "Przygotuj źródło",
     "guide_voice": "Język i głos",
     "guide_text": "Tekst docelowy",

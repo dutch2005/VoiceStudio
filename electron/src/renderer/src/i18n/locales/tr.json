@@ -928,6 +928,8 @@
     "guide_pending": "Bekliyor",
     "flow_reselect_srt": "Satırlarını bu projeye aktarmak için SRT dosyasını yeniden seçin.",
     "guide_continue": "Devam et",
+    "guide_skip_to_audio": "Ses oluşturmaya geç",
+    "guide_skip_to_export": "Dışa aktarmaya geç",
     "guide_source": "Kaynağı hazırla",
     "guide_voice": "Dil ve ses",
     "guide_text": "Hedef metin",

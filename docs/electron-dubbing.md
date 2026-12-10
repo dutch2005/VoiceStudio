@@ -33,7 +33,11 @@ ambiguous, it transcribes the audio locally.
 Once the source is ready, the picture and transcript share the editor. Drag
 their divider to give either pane more room. The waveform spans both panes.
 On a smaller screen, **Project setup** opens the source, language and cast
-controls. **Next** below the picture opens the next incomplete step.
+controls. **Next** below the picture opens the next incomplete step. In Project setup,
+use **Skip to audio generation** when the source, target text and voices are
+ready. After the current audio is generated, use **Skip to export** to open
+the export controls. Both shortcuts only navigate; they do not generate or
+save anything and never skip an unfinished requirement.
 
 The Transcript toolbar is one row. Type a cue number in the field beside the
 title and press Enter to jump to it. The search icon (or Ctrl+F, Command+F on
