@@ -4550,6 +4550,7 @@ def list_backends(*, include_hidden: bool = False) -> list[dict]:
                                                     #   model-dependent (property, e.g. mlx-audio)
           "instruct_vocabulary": "tags" | "freeform",  # how ``instruct`` is read: closed OmniVoice
                                                     #   attribute list vs text used as written
+          "supports_instruct": bool,              # separately declared text instructions
           "expression_caps": {"emotion": "graded" | "direction" | "none",
                               "tags": list[str]},   # inline reaction tags it renders (#3422)
           "supports_voice_design": Optional[bool],  # False = needs a reference clip;
@@ -4688,6 +4689,7 @@ def list_backends(*, include_hidden: bool = False) -> list[dict]:
             # panel's engine gate. Class attr, defaults False.
             "supports_emotion": bool(getattr(cls, "supports_emotion", False)),
             "instruct_vocabulary": getattr(cls, "instruct_vocabulary", "freeform"),
+            "supports_instruct": getattr(cls, "supports_instruct", False) is True,
             # Emotion mechanism + inline reaction tags the engine renders (#3422).
             "expression_caps": expression_caps(cls),
             # Voice Design gate: False hides Design for reference-only engines.

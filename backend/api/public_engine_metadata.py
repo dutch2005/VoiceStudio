@@ -8,11 +8,13 @@ def tts_engine_capabilities(entry: dict) -> dict:
     expression = entry.get("expression_caps") or {}
     native_reactions = list(expression.get("tags") or ())
     emotion = expression.get("emotion")
+    explicit_instructions = entry.get("supports_instruct") is True
     modes = [
         mode for mode, supported in (
             ("clone", entry.get("supports_cloning")),
             ("design", entry.get("supports_voice_design")),
-            ("instruct", emotion == "direction" or entry.get("instruct_vocabulary") == "tags"),
+            ("instruct", explicit_instructions or emotion == "direction"
+             or entry.get("instruct_vocabulary") == "tags"),
             ("emotion", emotion == "graded"),
             ("voice_conversion", entry.get("supports_voice_conversion")),
             ("preset", bool(entry.get("preset_voices"))),
@@ -24,7 +26,8 @@ def tts_engine_capabilities(entry: dict) -> dict:
         job for job, eligible in (
             ("voice_cloning", "clone" in modes),
             ("voice_design", "design" in modes),
-            ("expressive", bool(native_reactions) or emotion in ("direction", "graded")),
+            ("expressive", explicit_instructions or bool(native_reactions)
+             or emotion in ("direction", "graded")),
             ("cpu", "cpu" in platforms),
         )
         if eligible

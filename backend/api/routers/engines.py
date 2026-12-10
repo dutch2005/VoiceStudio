@@ -120,6 +120,7 @@ def _family_payload(family: str, module):
                     backend["license_accepted"] = False
             backend["capabilities"] = tts_engine_capabilities(backend)
             backend.pop("catalogue_language_codes", None)
+            backend.pop("supports_instruct", None)
     return {
         "active": active,
         "active_model": model,

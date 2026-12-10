@@ -1,4 +1,5 @@
 """Speech discovery advertises the same TTS capabilities the catalogue uses."""
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -77,3 +78,69 @@ def test_catalogue_route_serves_the_descriptor_without_exposing_internal_fields(
     assert row["capabilities"]["language_codes"] == ["en"]
     assert row["capabilities"]["jobs"] == ["voice_cloning", "cpu"]
     assert "catalogue_language_codes" not in row
+
+
+
+@pytest.mark.parametrize(("engine_id", "module_name", "native_name", "sidecar_name"), [
+    ("voxcpm2", "voxcpm2_subprocess", "VoxCPM2Backend", "VoxCPM2SubprocessBackend"),
+    ("moss-tts-nano", "moss_tts_nano_subprocess", "MossTTSNanoBackend", "MossTTSNanoSubprocessBackend"),
+    ("cosyvoice", "cosyvoice_subprocess", "CosyVoiceBackend", "CosyVoiceSubprocessBackend"),
+])
+def test_installed_sidecar_catalogue_preserves_finite_language_support(
+    monkeypatch, tmp_path, engine_id, module_name, native_name, sidecar_name,
+):
+    from importlib import import_module
+
+    from api.routers import engines
+    from services import tts_backend
+
+    module = import_module("engines." + module_name)
+    native = getattr(tts_backend, native_name)
+    sidecar = getattr(module, sidecar_name)
+    # Select the installed sidecar via production adapter routing but do not
+    # start a subprocess or acquire any model weights.
+    monkeypatch.setattr(module, "own_venv_python", lambda: tmp_path / "fake-python")
+    monkeypatch.setattr(tts_backend, "_REGISTRY", {engine_id: native})
+    monkeypatch.setattr(tts_backend, "active_backend_id", lambda: engine_id)
+    assert tts_backend.get_backend_class(engine_id) is sidecar
+
+    app = FastAPI()
+    app.include_router(engines.router)
+    with TestClient(app) as client:
+        response = client.get("/engines/tts")
+    assert response.status_code == 200
+    (row,) = response.json()["backends"]
+    assert row["capabilities"]["isolation_mode"] == "subprocess"
+    assert row["capabilities"]["language_codes"] == list(native.catalogue_language_codes)
+    assert row["supported_language_names"], "runtime language lookup must also work"
+    instance = sidecar()
+    try:
+        # This is the property the sidecar's real language gate reads.
+        assert instance.supported_languages == list(native.catalogue_language_codes)
+        assert instance._check_language("en") == "en"
+    finally:
+        instance.shutdown()
+
+
+def test_cosyvoice_gguf_matrix_exposes_actual_instructions_and_languages(monkeypatch):
+    from api.routers import engines
+    from engines.cosyvoice_gguf import CosyVoiceGGUFBackend
+    from services import tts_backend
+
+    # No server process, weights, or network: use the real class with a
+    # disabled availability fixture, as the normal uninstalled row would.
+    monkeypatch.setattr(engines, "LICENSE_GATED_ENGINES", set())
+    monkeypatch.setattr(tts_backend, "_REGISTRY", {"cosyvoice-gguf": CosyVoiceGGUFBackend})
+    monkeypatch.setattr(tts_backend, "active_backend_id", lambda: "none")
+    monkeypatch.setattr(CosyVoiceGGUFBackend, "is_available", classmethod(lambda cls: (False, "not installed")))
+    monkeypatch.setattr(CosyVoiceGGUFBackend, "runtime_compute_profile", None)
+    app = FastAPI()
+    app.include_router(engines.router)
+    with TestClient(app) as client:
+        response = client.get("/engines/tts")
+    assert response.status_code == 200
+    (row,) = response.json()["backends"]
+    assert row["capabilities"]["language_codes"] == ["zh", "en", "ja", "ko", "yue", "de", "es", "fr", "it"]
+    assert "instruct" in row["capabilities"]["modes"]
+    assert "expressive" in row["capabilities"]["jobs"]
+    assert row["expression_caps"]["emotion"] == "none"
