@@ -831,6 +831,8 @@
     "voice_match_per_line_title": "每句都從其自身來源音訊的片段複製。逐句韻律最匹配，但音色可能逐句漂移。",
     "voice_match_consistent": "一致",
     "voice_match_consistent_title": "同一說話者的所有句子都從一個共享參考複製（說話者複製，若沒有則選最佳單一片段）。整段配音的音色更穩定。",
+    "voice_match_source_slice": "來源音訊片段",
+    "voice_match_source_slice_title": "用每句自己的來源音訊片段複製聲音。忽略已指派的聲音，不用其他聲音替代。",
     "timing_lip_sync": "唇形同步",
     "regen_changed": "再生 {{count}} 已更改",
     "install_restart": "已安裝 {{engine}}。重啟後端即可載入。",

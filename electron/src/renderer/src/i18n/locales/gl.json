@@ -1092,6 +1092,8 @@
     "voice_match_per_line_title": "Cada liña clona a partir dun clip da súa propia fonte de audio. Mellor coincidencia de prosodia por liña, pero a identidade da voz pode variar dunha liña a outra.",
     "voice_match_consistent": "Coherente",
     "voice_match_consistent_title": "Cada liña dun altofalante clona a partir dunha referencia compartida (o clon do altofalante ou o mellor clip único cando non existe). Identidade de voz máis estable en todo o dobraxe.",
+    "voice_match_source_slice": "Clip de orixe",
+    "voice_match_source_slice_title": "Clona cada liña a partir do seu propio clip de orixe. Ignora as voces asignadas e non usa outra voz.",
     "timing_lip_sync": "Sincronización de labios",
     "timing_concise": "Conciso",
     "timing_stretch_video": "Vídeo de estiramento",

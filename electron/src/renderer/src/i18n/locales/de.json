@@ -831,6 +831,8 @@
     "voice_match_per_line_title": "Jede Zeile wird aus einem Clip ihres eigenen Quelltons geklont. Beste Prosodie pro Zeile, aber die Stimmidentität kann von Zeile zu Zeile driften.",
     "voice_match_consistent": "Konsistent",
     "voice_match_consistent_title": "Alle Zeilen eines Sprechers werden aus einer gemeinsamen Referenz geklont (Sprecher-Klon oder bester Einzelclip, wenn keiner existiert). Stabilere Stimmidentität über die gesamte Synchronisation.",
+    "voice_match_source_slice": "Quellclip",
+    "voice_match_source_slice_title": "Jede Zeile aus ihrem eigenen Quellclip klonen. Überschreibt Stimmzuweisungen und ersetzt keine Stimme durch eine andere.",
     "timing_lip_sync": "Lippensynchronisation",
     "regen_changed": "Regen {{count}} geändert",
     "install_restart": "{{engine}} installiert. Starten Sie das Backend neu, um es zu laden.",

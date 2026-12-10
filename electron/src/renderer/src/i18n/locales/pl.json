@@ -843,6 +843,8 @@
     "voice_match_per_line_title": "Każda kwestia jest klonowana z klipu własnego dźwięku źródłowego. Najlepsza prozodia w obrębie kwestii, ale tożsamość głosu może dryfować między kwestiami.",
     "voice_match_consistent": "Spójny",
     "voice_match_consistent_title": "Wszystkie kwestie mówcy są klonowane z jednego wspólnego odniesienia (klon mówcy lub najlepszy pojedynczy klip, gdy go brak). Stabilniejsza tożsamość głosu w całym dubbingu.",
+    "voice_match_source_slice": "Klip źródłowy",
+    "voice_match_source_slice_title": "Klonuje każdą kwestię z jej własnego klipu źródłowego. Pomija przypisane głosy i nie zastępuje ich innymi.",
     "timing_lip_sync": "Synchronizacja ust",
     "regen_changed": "Regen {{count}} zmieniony",
     "install_restart": "{{engine}} zainstalowany. Uruchom ponownie backend, aby go załadować.",

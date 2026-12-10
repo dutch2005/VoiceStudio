@@ -831,6 +831,8 @@
     "voice_match_per_line_title": "Elke regel wordt gekloond uit een clip van zijn eigen bronaudio. Beste prosodie per regel, maar de stemidentiteit kan per regel verschuiven.",
     "voice_match_consistent": "Consistent",
     "voice_match_consistent_title": "Alle regels van een spreker worden gekloond uit één gedeelde referentie (de sprekerkloon, of de beste losse clip als die ontbreekt). Stabielere stemidentiteit door de hele dub.",
+    "voice_match_source_slice": "Bronclip",
+    "voice_match_source_slice_title": "Kloon elke regel uit zijn eigen bronclip. Negeert toegewezen stemmen en gebruikt nooit een vervangende stem.",
     "timing_lip_sync": "Lipsynchronisatie",
     "regen_changed": "Regen {{count}} gewijzigd",
     "install_restart": "{{engine}} geïnstalleerd. Start de backend opnieuw om deze te laden.",

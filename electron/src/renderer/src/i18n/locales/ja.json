@@ -831,6 +831,8 @@
     "voice_match_per_line_title": "各セリフを自身のソース音声のクリップからクローンします。行ごとの抑揚は最も合いますが、声の同一性が行ごとにぶれることがあります。",
     "voice_match_consistent": "一貫",
     "voice_match_consistent_title": "話者の全セリフを1つの共有参照（話者クローン、なければ最良の1クリップ）からクローンします。吹き替え全体で声の同一性が安定します。",
+    "voice_match_source_slice": "元音声クリップ",
+    "voice_match_source_slice_title": "各行をその行の元音声からクローンします。割り当てた声を使わず、別の声で代用しません。",
     "timing_lip_sync": "リップシンク",
     "regen_changed": "リジェネ {{count}} が変更されました",
     "install_restart": "{{engine}} がインストールされました。バックエンドを再起動してロードします。",

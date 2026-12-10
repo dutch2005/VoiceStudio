@@ -823,6 +823,8 @@
     "voice_match_per_line_title": "각 대사를 자신의 원본 오디오 클립에서 복제합니다. 대사별 억양은 가장 잘 맞지만 목소리 정체성이 대사마다 달라질 수 있습니다.",
     "voice_match_consistent": "일관",
     "voice_match_consistent_title": "한 화자의 모든 대사를 하나의 공유 참조(화자 클론, 없으면 최적의 단일 클립)에서 복제합니다. 더빙 전체에서 목소리가 더 안정적입니다.",
+    "voice_match_source_slice": "원본 클립",
+    "voice_match_source_slice_title": "각 대사를 해당 원본 클립으로 복제합니다. 지정된 음성을 무시하고 다른 음성으로 대체하지 않습니다.",
     "timing_lip_sync": "립싱크",
     "regen_changed": "재생성 {{count}} 변경됨",
     "install_restart": "{{engine}}이(가) 설치되었습니다. 백엔드를 다시 시작하여 로드하세요.",

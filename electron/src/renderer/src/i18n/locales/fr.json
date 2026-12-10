@@ -833,6 +833,8 @@
     "voice_match_per_line_title": "Chaque ligne est clonée depuis un extrait de son propre audio source. Meilleure prosodie par ligne, mais l'identité de la voix peut dériver d'une ligne à l'autre.",
     "voice_match_consistent": "Cohérente",
     "voice_match_consistent_title": "Toutes les lignes d'un locuteur sont clonées depuis une référence partagée (le clone du locuteur, ou le meilleur extrait unique à défaut). Identité vocale plus stable sur tout le doublage.",
+    "voice_match_source_slice": "Extrait source",
+    "voice_match_source_slice_title": "Clone chaque réplique à partir de son propre extrait source. Ignore les voix attribuées, sans voix de remplacement.",
     "timing_lip_sync": "Synchronisation labiale",
     "regen_changed": "Régénération {{count}} modifiée",
     "install_restart": "{{engine}} installé. Redémarrez le backend pour le charger.",

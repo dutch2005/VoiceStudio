@@ -822,6 +822,8 @@
     "voice_match_per_line_title": "每句都从其自身源音频的片段克隆。逐句韵律最匹配，但音色可能逐句漂移。",
     "voice_match_consistent": "一致",
     "voice_match_consistent_title": "同一说话人的所有句子都从一个共享参考克隆（说话人克隆，若没有则选最佳单个片段）。整段配音的音色更稳定。",
+    "voice_match_source_slice": "源音频片段",
+    "voice_match_source_slice_title": "用每句自己的源音频片段克隆声音。忽略已分配的声音，不用其他声音替代。",
     "timing_lip_sync": "唇形同步",
     "timing_strict_slot": "严格时长",
     "regen_changed": "重新生成 {{count}} 个已更改片段",
