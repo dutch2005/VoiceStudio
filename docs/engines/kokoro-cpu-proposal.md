@@ -46,3 +46,41 @@ a Kokoro bundle does not provide Kokoro support.
    Report the measured numbers and SPDX/asset notices before labeling the
    engine fastest or bundling it. Follow the
    [VoiceStudio engine acceptance checklist](../engine-acceptance.md).
+
+## Reproducible candidate probe
+
+The reporter's diagnostic can now be reproduced separately from the app. The
+[`kokoro-onnx==0.6.1` package](https://pypi.org/project/kokoro-onnx/0.6.1/)
+requires Python 3.10 through 3.13; use a separate virtual environment rather
+than adding it to the app's Python 3.14 environment. Use the CPU package, not the
+GPU extra. Record the transitive runtime versions when you run a native test.
+
+`scripts/bench/kokoro_cpu_probe.py` accepts a directory with two existing assets
+from the [upstream `model-files-v1.1` release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1):
+
+| Asset | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `kokoro-v1.0.int8.onnx` | 114119327 | `ae315a79b623f244700e4afb9246c46a26066782e049ba174bf3ba433970ee9c` |
+| `voices-v1.0.bin` | 28214398 | `bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d` |
+
+With that separate environment activated, use
+`python scripts/bench/kokoro_cpu_probe.py /path/to/authorized-local-assets`.
+The probe verifies both hashes first, uses ONNX Runtime's CPU provider with
+two intra-op threads, and reports initialization, first-pass timings and
+three-run warm medians for fixed English, Spanish and Brazilian Portuguese
+sentences. The [package's provider example](https://github.com/thewh1teagle/kokoro-onnx/blob/main/examples/with_provider.py)
+shows the explicit-session API used here. The probe downloads nothing,
+writes no audio or settings, and does not enable an engine. A non-silent
+24-kHz signal is a basic health gate, not evidence of pronunciation, speaker
+identity, installed native integration or comparative speed. Fixture-only
+tests use synthetic bytes and a fake engine:
+`python -m pytest -q tests/test_kokoro_cpu_probe.py`.
+
+The model repository declares Apache-2.0, but that is not proof of terms for
+the separately packed voice bank or all of its contents.
+[Upstream issue #214](https://github.com/thewh1teagle/kokoro-onnx/issues/214)
+asks about this exact voice bank and is unresolved. Do not copy the bank into
+VoiceStudio or wire up an installer until its redistribution terms and the
+frontend components' notices are reviewed. Keep the Sherpa alternative open;
+its published multilingual examples do not by themselves establish the
+Brazilian Portuguese acceptance requirement.
