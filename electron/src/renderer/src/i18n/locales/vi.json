@@ -2385,6 +2385,8 @@
     "mode_sub": "Chuyển đổi: nhấn một lần để bắt đầu, một lần nữa để dừng. Giữ: ra lệnh trong khi phím được giữ.",
     "mode_toggle": "Chuyển đổi",
     "mode_hold": "Nhấn và giữ",
+    "vocabulary_label": "Từ vựng nhận dạng giọng nói",
+    "vocabulary_sub": "Nhập một thuật ngữ mỗi dòng hoặc dùng cũ -> mới để sửa.",
     "prompt_label": "Từ và cách viết tùy chỉnh",
     "prompt_sub": "Hãy ghi ra các tên, thuật ngữ chuyên ngành hoặc cách viết mà bạn dự định nói. Faster Whisper, MLX Whisper và các công cụ tương thích OpenAI sẽ tận dụng; máy chủ tương thích OpenAI nhận văn bản này cùng với âm thanh của bạn. Mọi công cụ khác đều không xét đến."
   },

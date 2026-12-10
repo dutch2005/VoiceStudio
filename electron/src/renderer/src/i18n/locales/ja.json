@@ -2385,6 +2385,8 @@
     "mode_sub": "トグル: 1 回押すと開始し、もう一度押すと停止します。 Hold: キーを押したままにします。",
     "mode_toggle": "トグル",
     "mode_hold": "押し続ける",
+    "vocabulary_label": "音声認識の語彙",
+    "vocabulary_sub": "1行に1語入力するか、修正する場合は「修正前 -> 修正後」と入力します。",
     "prompt_label": "独自の単語と表記",
     "prompt_sub": "話す予定の名前、専門用語、表記を書いておいてください。Faster Whisper、MLX Whisper、OpenAI 互換エンジンで使われ、OpenAI 互換サーバーにはこのテキストが音声とあわせて届きます。そのほかのエンジンでは使われません。"
   },

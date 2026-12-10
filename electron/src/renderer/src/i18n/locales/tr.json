@@ -2385,6 +2385,8 @@
     "mode_sub": "Geçiş: Başlatmak için bir kez, durdurmak için tekrar basın. Basılı tutun: tuş basılı tutulduğunda dikte edin.",
     "mode_toggle": "Değiştir",
     "mode_hold": "Basıp tut",
+    "vocabulary_label": "Konuşma tanıma sözlüğü",
+    "vocabulary_sub": "Her satıra bir terim girin veya düzeltmek için eski -> yeni yazın.",
     "prompt_label": "Özel sözcükler ve yazımlar",
     "prompt_sub": "Söylemeyi düşündüğün adları, teknik terimleri veya yazımları yaz. Faster Whisper, MLX Whisper ve OpenAI uyumlu motorlar bundan yararlanır; OpenAI uyumlu bir sunucu bu metni sesinle birlikte alır. Diğer tüm motorlar bunu dikkate almaz."
   },

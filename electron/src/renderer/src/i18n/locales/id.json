@@ -2385,6 +2385,8 @@
     "mode_sub": "Beralih: tekan sekali untuk memulai, sekali lagi untuk berhenti. Tahan: mendiktekan saat kunci dipegang.",
     "mode_toggle": "Beralih",
     "mode_hold": "Tekan dan tahan",
+    "vocabulary_label": "Kosakata pengenalan ucapan",
+    "vocabulary_sub": "Masukkan satu istilah per baris, atau gunakan lama -> baru untuk koreksi.",
     "prompt_label": "Kata dan ejaan khusus",
     "prompt_sub": "Tuliskan nama, istilah teknis, atau ejaan yang kemungkinan Anda ucapkan. Faster Whisper, MLX Whisper, dan mesin yang kompatibel dengan OpenAI memanfaatkannya; server yang kompatibel dengan OpenAI menerima teks ini bersama audio Anda. Semua mesin lain tidak memedulikannya."
   },

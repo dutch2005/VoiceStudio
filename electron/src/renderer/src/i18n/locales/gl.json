@@ -2492,6 +2492,8 @@
     "mode_sub": "Alternar: prema unha vez para comezar, outra vez para parar. Manter: ditar mentres se mantén a tecla.",
     "mode_toggle": "Alterna",
     "mode_hold": "Manteña premido",
+    "vocabulary_label": "Vocabulario de recoñecemento de voz",
+    "vocabulary_sub": "Introduce un termo por liña ou usa anterior -> novo para corrixilo.",
     "prompt_label": "Palabras e ortografías personalizadas",
     "prompt_sub": "Enumera os nomes, termos técnicos ou grafías que esperas dicir. Faster Whisper, MLX Whisper e os motores compatibles con OpenAI fan uso del; un servidor compatible con OpenAI recibe este texto xunto co teu audio. Calquera outro motor non o ten en conta."
   },

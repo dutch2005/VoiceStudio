@@ -2411,6 +2411,8 @@
     "mode_sub": "Przełącz: naciśnij raz, aby rozpocząć, ponownie, aby zatrzymać. Przytrzymaj: dyktuj, gdy klawisz jest przytrzymywany.",
     "mode_toggle": "Przełącz",
     "mode_hold": "Przytrzymaj wciśnięty",
+    "vocabulary_label": "Słownik rozpoznawania mowy",
+    "vocabulary_sub": "Wpisz jeden termin w wierszu lub użyj zapisu stary -> nowy, aby go poprawić.",
     "prompt_label": "Własne słowa i pisownia",
     "prompt_sub": "Wpisz imiona, terminy techniczne lub pisownię, których spodziewasz się użyć w mowie. Korzystają z tego Faster Whisper, MLX Whisper i silniki zgodne z OpenAI; serwer zgodny z OpenAI dostaje ten tekst razem z Twoim nagraniem. Pozostałe silniki go pomijają."
   },

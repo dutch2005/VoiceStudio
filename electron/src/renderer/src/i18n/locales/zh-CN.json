@@ -2385,6 +2385,8 @@
     "mode_sub": "切换：按一次启动，再按一次停止。按住：按住按键时听写。",
     "mode_toggle": "切换",
     "mode_hold": "按住不放",
+    "vocabulary_label": "语音识别词汇",
+    "vocabulary_sub": "每行输入一个词，或用“原词 -> 新词”进行纠正。",
     "prompt_label": "自定义词语与写法",
     "prompt_sub": "把你打算说到的人名、专业术语或写法列出来。Faster Whisper、MLX Whisper 和兼容 OpenAI 的引擎会用到它；兼容 OpenAI 的服务器会连同音频一起收到这段文字。其余引擎都不会使用。"
   },
