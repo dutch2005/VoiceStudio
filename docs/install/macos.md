@@ -51,6 +51,13 @@ brew install --cask debpalash/tap/voicestudio
 
 The trust step is required by recent Homebrew versions for third-party casks.
 Check the cask before trusting it with `brew cat --cask debpalash/tap/voicestudio`.
+If the tap is missing or still lists an older version, use the
+[official release DMG](https://github.com/debpalash/VoiceStudio/releases/latest)
+for your architecture instead. Compare its SHA-256 with that release's
+`SHA256SUMS.txt` before opening the DMG (`shasum -a 256 <downloaded-file>`).
+An older Homebrew cask does not need to be removed before you replace the app;
+keep your existing VoiceStudio data directory.
+
 Intel Macs still need a backend on another computer. If macOS blocks the first
 launch, follow the [Gatekeeper instructions](#gatekeeper-quarantine).
 
