@@ -870,3 +870,41 @@ def test_cancelled_full_render_retains_only_recut_inputs(run_dub_async, tmp_path
         assert all(not path.parent.exists() and not voice_leases.in_use(str(path)) for path in paths)
 
     asyncio.run(verify())
+
+
+@pytest.mark.parametrize("prepared", [False, True])
+@pytest.mark.parametrize("start,end,frames,accepted", [
+    (1.004, 4.004, 24000, True),
+    (1.001, 16.001, 120000, True),
+    (1.004, 4.003, 23992, False),
+    (1.001, 16.002, 120008, False),
+])
+def test_source_slice_frame_duration_boundaries(tmp_path, prepared, start, end, frames, accepted):
+    import wave
+
+    from api.routers.dub_generate import _source_slice_for_window
+
+    job = {"segments": [{"id": "0", "speaker_id": "Speaker 1", "start": start, "end": end}]}
+    if prepared:
+        clip = tmp_path / "seg_ref_0.wav"
+        with wave.open(str(clip), "wb") as stream:
+            stream.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+            stream.writeframes(b"\x00\x01" * frames)
+        job["segment_clones"] = {"0": {
+            "ref_audio": str(clip), "duration": frames / 8000,
+            "source_start": start, "source_end": end,
+        }}
+    else:
+        source = tmp_path / "original.wav"
+        _write_source_slice(source, 17)
+        job["audio_path"] = str(source)
+
+    result = _source_slice_for_window(job, "0", start, end, str(tmp_path))
+    if not accepted:
+        assert result is None
+        return
+    assert result is not None
+    if prepared:
+        assert result["ref_audio"] == str(clip)
+    with wave.open(result["ref_audio"], "rb") as stream:
+        assert stream.getnframes() == frames
