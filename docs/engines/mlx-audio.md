@@ -148,8 +148,6 @@ Kokoro language errors list every language in the installed model’s table.
 Display names from newer installed Kokoro tables are accepted too, so a language
 advertised by the error message can be selected without updating a hardcoded map.
 
-## Optional CUDA adapter
-
 For Qwen3-TTS Base, requests to `/v1/audio/speech` with
 `response_format: "pcm"` and `stream_format: "audio"` can emit audio while
 the model is generating. Use a saved reference with a transcript and the
@@ -165,26 +163,3 @@ VoiceStudio's `/ws/tts` endpoint can also deliver native Qwen Base chunks during
 generation. The WebSocket keeps its existing mono PCM16 frames and start and
 done messages. Engines without native streaming, and requests with pacing
 controls that require buffered generation, still render one sentence at a time.
-
-Two opt-in NVIDIA CUDA engines use separate local 1.7B checkpoints:
-
-| Engine ID | Local checkpoint environment variable | Conditioning |
-|---|---|---|
-| `qwen3-tts-design` | `VOICESTUDIO_QWEN_CUDA_DESIGN_MODEL` | VoiceDesign 1.7B; required description in `instruct` |
-| `qwen3-tts-custom` | `VOICESTUDIO_QWEN_CUDA_CUSTOM_MODEL` | CustomVoice 1.7B; optional `preset_voice` (defaults to Ryan) and delivery text in `instruct` |
-
-For `POST /generate`, send this engine ID in `engine`, supply `text`, and do
-not send a cloning reference or a saved clone profile. These adapters require
-default speed and duration. They do not download checkpoints. The installed
-`faster-qwen3-tts` must expose the appropriate VoiceDesign or CustomVoice
-streaming method; buffered generation assembles the same output chunks.
-The Base engine and its existing model path remain separate.
-The OpenAI-compatible speech endpoint refuses a sample-less saved design
-profile with CustomVoice rather than silently speaking with its default preset.
-
-These variants require NVIDIA CUDA. An AMD/ROCm machine can run mock-based
-contract tests; that does not verify model loading, waveform quality, or GPU
-performance. Before enabling for production, smoke-test each engine on its
-own NVIDIA GPU with the documented checkpoint and compare buffered output
-and native stream output at 24 kHz. No fallback to a different engine is
-performed.

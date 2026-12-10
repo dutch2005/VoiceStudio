@@ -55,8 +55,6 @@ approval), [Windows](../install/windows.md), [Linux](../install/linux.md),
 | audio.cpp (dots.tts SOAR) | [audio-cpp](audio-cpp.md#dotstts) | CPU + Vulkan/Metal/CUDA/HIP/ROCm where compiled, incl. Windows | ✅ | runtime + weights from Model Catalogue (Apache-2.0) |
 | CosyVoice 3 GGUF | [cosyvoice-gguf](cosyvoice-gguf.md) | CPU + Vulkan (native runtime build) | ✅ reference cloning + instruct | user-built native runtime + model catalogue |
 | Qwen3-TTS Base (CUDA adapter) | [mlx-audio](mlx-audio.md) | NVIDIA CUDA only | ✅ (reference + transcript) | local checkpoint + `VOICESTUDIO_QWEN_CUDA_MODEL` + `faster-qwen3-tts` |
-| Qwen3-TTS VoiceDesign (1.7B) | [CUDA setup](mlx-audio.md#optional-cuda-adapter) | NVIDIA CUDA only | Voice design from a description; no cloning | local checkpoint + `VOICESTUDIO_QWEN_CUDA_DESIGN_MODEL` |
-| Qwen3-TTS CustomVoice (1.7B) | [CUDA setup](mlx-audio.md#optional-cuda-adapter) | NVIDIA CUDA only | Preset speakers and delivery direction; no cloning | local checkpoint + `VOICESTUDIO_QWEN_CUDA_CUSTOM_MODEL` |
 
 ### Choosing by job or memory
 

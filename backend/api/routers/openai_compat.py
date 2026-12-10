@@ -964,21 +964,6 @@ async def create_speech(req: SpeechRequest):
                 kw["ref_audio"] = contained_join(VOICES_DIR, row["locked_audio_path"])
             elif row["ref_audio_path"]:
                 kw["ref_audio"] = contained_join(VOICES_DIR, row["ref_audio_path"])
-            # Preset-style instructions would still render a built-in voice,
-            # not a sample-less saved design. Reject before model warm-up.
-            if (
-                getattr(backend, "supports_preset_style", False)
-                and getattr(backend, "supports_voice_design", None) is False
-                and row["kind"] == "design"
-                and "ref_audio" not in kw
-            ):
-                raise OpenAIError(
-                    400,
-                    "This engine cannot render a saved voice design without a sample. "
-                    "Choose a Voice Design engine or pass a built-in preset voice.",
-                    param="voice",
-                    code="unsupported_voice_conditioning",
-                )
             if row["ref_text"]:
                 kw["ref_text"] = row["ref_text"]
             if not instruct:

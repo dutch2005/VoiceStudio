@@ -507,11 +507,6 @@ def _conditioning_refusal(backend_cls, *, profile_id=None, has_ref_audio=False,
                     getattr(backend_cls, "id", name), probe, "rendering this saved voice"
                 )
         return None
-    # A preset-style engine can direct delivery without designing a new
-    # voice. A saved design profile or explicit design recipe still needs
-    # a real VoiceDesign-capable adapter.
-    if not profile_id and not design_recipe and getattr(backend_cls, "supports_preset_style", False):
-        return None
     if not designing or voice_design_support(backend_cls) is not False:
         return None
     return (
