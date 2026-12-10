@@ -29,6 +29,7 @@ OMNIVOICE_INLINE_TAGS: tuple[str, ...] = (
 
 #: CosyVoice's inline paralinguistic tags (its frontend's special tokens).
 COSYVOICE_INLINE_TAGS: tuple[str, ...] = ("[breath]", "[laughter]")
+COSYVOICE_LANGUAGE_CODES = ("zh", "en", "ja", "ko", "yue", "de", "es", "fr", "it", "ru")
 
 def native_reaction_tags_by_engine() -> dict[str, list[str]]:
     """Declared native reaction tags without loading adapters or probing a host.

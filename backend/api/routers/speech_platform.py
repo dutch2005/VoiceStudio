@@ -108,6 +108,12 @@ def speech_capabilities() -> SpeechCapabilities:
             transport="http",
             method="GET",
         ),
+        "tts_engine_capabilities": EndpointCapability(
+            path="/engines/tts",
+            transport="http",
+            method="GET",
+            protocol="voicestudio.tts-engine-capabilities.v1",
+        ),
         "batch_transcription": EndpointCapability(
             path="/v1/audio/transcriptions",
             transport="http",
