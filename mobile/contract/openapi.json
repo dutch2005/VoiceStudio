@@ -4637,6 +4637,17 @@
       ],
       "title": "Duration"
      },
+     "end": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "End"
+     },
      "instruct": {
       "anyOf": [
        {
@@ -4680,9 +4691,32 @@
       "title": "Speed",
       "type": "number"
      },
+     "start": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Start"
+     },
      "text": {
       "title": "Text",
       "type": "string"
+     },
+     "voice_match": {
+      "anyOf": [
+       {
+        "const": "source_slice",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Voice Match"
      }
     },
     "required": [
@@ -7624,7 +7658,8 @@
        {
         "enum": [
          "per_line",
-         "consistent"
+         "consistent",
+         "source_slice"
         ],
         "type": "string"
        },
