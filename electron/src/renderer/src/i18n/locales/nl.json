@@ -2379,6 +2379,8 @@
     "mode_sub": "Schakelen: druk één keer om te starten, nogmaals om te stoppen. Vasthouden: dicteren terwijl de toets ingedrukt wordt gehouden.",
     "mode_toggle": "Schakel",
     "mode_hold": "Ingedrukt houden",
+    "vocabulary_label": "Woordenlijst voor spraakherkenning",
+    "vocabulary_sub": "Voer één term per regel in, of gebruik oud -> nieuw voor een correctie.",
     "prompt_label": "Eigen woorden en spellingen",
     "prompt_sub": "Noteer namen, technische termen of spellingen die je denkt uit te spreken. Faster Whisper, MLX Whisper en OpenAI-compatibele engines maken er gebruik van; een OpenAI-compatibele server krijgt deze tekst samen met je audio. Alle andere engines laten het links liggen."
   },
