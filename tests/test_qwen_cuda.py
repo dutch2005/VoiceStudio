@@ -152,3 +152,78 @@ def test_qwen_cuda_releases_the_lock_when_the_client_cancels_mid_stream(tmp_path
     stream.close()  # What a disconnect does to the abandoned generator.
     assert not engine._lock.locked()
     assert len(list(engine.stream_audio("Next.", **kwargs))) == 3
+
+
+@pytest.mark.parametrize(
+    ("class_name", "method", "args", "expected"),
+    [
+        ("QwenVoiceDesignCUDA", "generate_voice_design_streaming",
+         {"instruct": "  A low, warm voice  "}, {"instruct": "A low, warm voice"}),
+        ("QwenCustomVoiceCUDA", "generate_custom_voice_streaming",
+         {"voice": "Vivian", "instruct": "Warmly"}, {"speaker": "Vivian", "instruct": "Warmly"}),
+        ("QwenCustomVoiceCUDA", "generate_custom_voice_streaming",
+         {}, {"speaker": "Ryan", "instruct": None}),
+    ],
+)
+def test_qwen_prompted_variants_route_buffered_and_streamed_requests(class_name, method, args, expected):
+    from services import qwen_cuda
+
+    engine = getattr(qwen_cuda, class_name)()
+    assert not engine.supports_cloning
+    calls = []
+
+    def render(**kwargs):
+        calls.append(kwargs)
+        yield np.array([0.1, 0.3], dtype=np.float32), 24000, {}
+
+    engine._model = SimpleNamespace(**{method: render})
+    out = engine.generate("Test", language="en", **args)
+    list(engine.stream_audio("Test", language="en", **args))
+    torch.testing.assert_close(out, torch.tensor([[0.1, 0.3]]))
+    assert calls == [
+        dict(text="Test", language="English", chunk_size=8, non_streaming_mode=True, **expected),
+    ] * 2
+
+
+def test_qwen_prompted_variants_reject_incompatible_conditioning():
+    from services.qwen_cuda import QwenCustomVoiceCUDA, QwenVoiceDesignCUDA
+    from services.tts_backend import TTSInputError
+
+    with pytest.raises(TTSInputError, match="requires a voice description"):
+        QwenVoiceDesignCUDA().generate("Test")
+    with pytest.raises(TTSInputError, match="Unsupported Qwen3-TTS speaker"):
+        QwenCustomVoiceCUDA().generate("Test", voice="not-a-preset")
+    with pytest.raises(TTSInputError, match="does not accept a voice reference"):
+        QwenCustomVoiceCUDA().generate("Test", ref_audio="reference.wav")
+
+
+def test_qwen_variant_checkpoint_and_rocm_are_rejected(monkeypatch, tmp_path):
+    import json
+    from services.qwen_cuda import QwenVoiceDesignCUDA
+
+    config = tmp_path / "config.json"
+    monkeypatch.setenv(QwenVoiceDesignCUDA.model_env, str(tmp_path))
+    config.write_text(json.dumps({
+        "model_type": "qwen3_tts", "tts_model_type": "custom_voice", "tts_model_size": "1b7",
+    }))
+    assert "VoiceDesign 1.7B" in QwenVoiceDesignCUDA.is_available()[1]
+    config.write_text(json.dumps({
+        "model_type": "qwen3_tts", "tts_model_type": "voice_design", "tts_model_size": "1b7",
+    }))
+    monkeypatch.setattr(torch.version, "cuda", None)
+    monkeypatch.setattr(torch.version, "hip", "6.0")
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    assert QwenVoiceDesignCUDA.is_available() == (False, "Requires NVIDIA CUDA (not ROCm).")
+
+
+def test_qwen_variants_resolve_by_engine_id():
+    from services.tts_backend import get_backend_class
+
+    design = get_backend_class("qwen3-tts-design")
+    custom = get_backend_class("qwen3-tts-custom")
+    assert design.supports_voice_design is True
+    assert custom.supports_voice_design is False
+    assert custom.supports_preset_style is True
+    assert design.supports_instruct is True
+    assert custom.supports_instruct is True
+    assert "Vivian" in custom.PRESET_VOICES
