@@ -258,7 +258,7 @@ _DIARIZED_JOB = {
 
 
 @pytest.fixture
-def patched_generate(monkeypatch, tmp_path):
+def run_dub_async(monkeypatch, tmp_path):
     import api.routers.dub_generate as dg
 
     model = _RefCapturingModel()
@@ -295,16 +295,21 @@ def patched_generate(monkeypatch, tmp_path):
 
     monkeypatch.setattr(dg, "task_manager", _StubTaskManager())
 
-    def run(job: dict, body: dict):
+    async def run(job: dict, body: dict):
         import copy
 
         state["job"] = copy.deepcopy(job)
         model.refs.clear()
         req = DubRequest(**body)
-        asyncio.run(dg.dub_generate("jobX", req))
+        await dg.dub_generate("jobX", req)
         return model
 
     return run
+
+
+@pytest.fixture
+def patched_generate(run_dub_async):
+    return lambda job, body: asyncio.run(run_dub_async(job, body))
 
 
 def _heuristic_body(**over):
@@ -512,14 +517,14 @@ def test_saved_profile_instructions_keep_the_reference_for_every_dub_line(
         assert model.refs == expected
 
 
-def _write_source_slice(path):
+def _write_source_slice(path, seconds=3):
     import wave
 
     with wave.open(str(path), "wb") as stream:
         stream.setnchannels(1)
         stream.setsampwidth(2)
         stream.setframerate(8000)
-        stream.writeframes(b"\x00\x01" * (8000 * 3))
+        stream.writeframes(b"\x00\x01" * (8000 * seconds))
 
 
 def test_source_slice_overrides_assigned_voices_with_each_own_clip(patched_generate, tmp_path):
@@ -778,5 +783,90 @@ def test_cancelled_source_slice_preview_keeps_stage_until_cut_finishes(monkeypat
             while observations["path"].parent.exists():
                 await asyncio.sleep(.01)
         await asyncio.wait_for(wait_for_cleanup(), 4)
+
+    asyncio.run(verify())
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_cancelled_full_render_retains_only_recut_inputs(run_dub_async, tmp_path, monkeypatch, native):
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    from threading import Event
+
+    from api.routers import dub_generate as dg
+    from core import voice_leases
+    from services.model_manager import run_on_gpu_pool_guarded
+
+    audio = tmp_path / "source.wav"
+    _write_source_slice(audio, seconds=6)
+    body = _heuristic_body(voice_match="source_slice")
+    body["segments"] = body["segments"][:2]
+    body["segment_ids"] = ["0", "1"]
+    job = {
+        "duration": 6.0,
+        "audio_path": str(audio),
+        "dubbed_tracks": {},
+        "segments": [
+            {"id": sid, "start": row["start"], "end": row["end"]}
+            for sid, row in zip(body["segment_ids"], body["segments"])
+        ],
+    }
+    can_read = Event()
+    observations = {}
+
+    async def verify():
+        entered = asyncio.Event()
+        loop = asyncio.get_running_loop()
+
+        class Backend:
+            sample_rate = SR
+            applies_own_mastering = True
+
+            def _render(self, refs, kind):
+                paths = observations["paths"] = tuple(Path(ref) for ref in refs)
+                observations["kind"] = kind
+                loop.call_soon_threadsafe(entered.set)
+                if can_read.wait(5):
+                    observations["read_while_leased"] = all(
+                        voice_leases.in_use(str(path)) and path.read_bytes() for path in paths
+                    )
+                return [torch.full((1, SR // 2), 0.1) for _ in paths]
+
+            def generate(self, *, ref_audio, **kwargs):
+                return self._render([ref_audio], "line")[0]
+
+            def generate_batch(self, _texts, *, ref_audio, **kwargs):
+                return self._render(ref_audio, "batch")
+
+        async def resolve_backend(**_kwargs):
+            return Backend()
+
+        monkeypatch.setattr(dg, "resolve_generation_backend", resolve_backend)
+        monkeypatch.setattr(dg, "native_batch_width", lambda _backend: 2 if native else 1)
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            async def local_guard(fn, **kwargs):
+                return await run_on_gpu_pool_guarded(fn, executor=executor, **kwargs)
+
+            monkeypatch.setattr(dg, "run_on_gpu_pool_guarded", local_guard)
+            request = asyncio.create_task(run_dub_async(job, body))
+            try:
+                await asyncio.wait_for(entered.wait(), 4)
+                paths = observations["paths"]
+                assert observations["kind"] == ("batch" if native else "line")
+                request.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await request
+                assert all(path.is_file() and voice_leases.in_use(str(path)) for path in paths)
+                assert not list((tmp_path / "jobX").glob(".render-*"))
+            finally:
+                can_read.set()
+                if not request.done():
+                    request.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await request
+            await loop.run_in_executor(executor, lambda: None)
+        assert observations["read_while_leased"]
+        assert all(not path.parent.exists() and not voice_leases.in_use(str(path)) for path in paths)
 
     asyncio.run(verify())

@@ -9,6 +9,7 @@ import contextlib
 import shutil
 import string
 import tempfile
+import threading
 import uuid
 import torch
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,7 +24,9 @@ from core.path_security import contained_join
 from core.logging_utils import log_safe
 from core.tasks import task_manager
 from schemas.requests import DubRequest
-from services.model_manager import _gpu_pool, await_free_engine, run_on_gpu_pool_guarded
+from services.model_manager import (
+    GpuJobTimeoutError, GpuPoolBusyError, _gpu_pool, await_free_engine, run_on_gpu_pool_guarded,
+)
 from services.srt_parser import vouch_cue_source
 from services.tts_backend import (
     TTSBackend, active_backend_id, ensure_active_engine_licence, resolve_generation_backend,
@@ -639,6 +642,90 @@ _SOURCE_CHANGED_MESSAGE = (
 )
 
 
+def _discard_abandoned_source_cut(task):
+    if not task.cancelled():
+        task.exception()
+
+
+class _SourceSliceInputs:
+    """Keep cut WAVs and their leases independent of the output stage."""
+
+    def __init__(self):
+        self._directory = tempfile.TemporaryDirectory(prefix="dub-source-slices-")
+        self._lease = voice_leases.VoiceFileLease()
+        self._lock = threading.Lock()
+        self._owners = 0
+
+    def owns(self, path: str | None) -> bool:
+        return bool(path) and os.path.dirname(path) == self._directory.name
+
+    def _retain(self):
+        with self._lock:
+            self._owners += 1
+        released = False
+
+        def release():
+            nonlocal released
+            with self._lock:
+                if released:
+                    return
+                released = True
+                self._owners -= 1
+                last = self._owners == 0
+            if last:
+                self._lease.release()
+                self._directory.cleanup()
+
+        return release
+
+    def __enter__(self):
+        self._release_run = self._retain()
+        return self
+
+    def __exit__(self, *exc):
+        self._release_run()
+
+    async def cut(self, job, sid, start, end, *, hold_prepared=False):
+        release = self._retain()
+
+        def run():
+            try:
+                ref = _source_slice_for_window(job, sid, start, end, self._directory.name)
+                if ref and (hold_prepared or self.owns(ref["ref_audio"])):
+                    self._lease.hold(ref["ref_audio"])
+                return ref
+            finally:
+                release()
+
+        task = asyncio.create_task(asyncio.to_thread(run))
+        try:
+            return await asyncio.shield(task)
+        except asyncio.CancelledError:
+            # The cut keeps its own reference until its write completes.
+            task.add_done_callback(_discard_abandoned_source_cut)
+            raise
+
+    async def run_guarded(self, fn, **kwargs):
+        release = self._retain()
+
+        def run():
+            try:
+                return fn()
+            finally:
+                release()
+
+        try:
+            # A queued job may never call run; the guard then releases it.
+            # Running jobs and guard callbacks can both release once safely.
+            return await run_on_gpu_pool_guarded(run, on_abandon=release, **kwargs)
+        except (asyncio.CancelledError, GpuJobTimeoutError, GpuPoolBusyError):
+            raise
+        except BaseException:
+            # Includes a submission failure before either callback can run.
+            release()
+            raise
+
+
 @contextlib.contextmanager
 def _render_staging(job_id: str):
     """Private directory for one render's fresh speech and track.
@@ -859,12 +946,23 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
 
     checkpoint_state = {}
 
+    def _source_slice_scope():
+        if req.voice_match == "source_slice" and not _narration:
+            return _SourceSliceInputs()
+        return contextlib.nullcontext()
+
     async def _stream(task_id):
         # Every reference take the render resolves stays held until it ends,
         # so the retired-voice sweep never deletes one mid-dub (#2535).
         try:
-            with voice_leases.VoiceFileLease() as voice_lease, _render_staging(job_id) as stage_dir:
-                async with contextlib.aclosing(_render(task_id, voice_lease, stage_dir)) as events:
+            with (
+                voice_leases.VoiceFileLease() as voice_lease,
+                _render_staging(job_id) as stage_dir,
+                _source_slice_scope() as source_slices,
+            ):
+                async with contextlib.aclosing(
+                    _render(task_id, voice_lease, stage_dir, source_slices)
+                ) as events:
                     async for event in events:
                         cache = checkpoint_state.get("cache")
                         if cache is not None and event.startswith("data: "):
@@ -879,7 +977,7 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
         finally:
             await _run_journal_io(_drop_resume_journal_if_withdrawn, job_id, lang_code)
 
-    async def _render(task_id, voice_lease, stage_dir):
+    async def _render(task_id, voice_lease, stage_dir, source_slices):
         total = len(req.segments)
         from services.pronunciation import speech_text_preparer
 
@@ -1168,17 +1266,17 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                 ):
                     continue
                 sid = seg_ids[index] if index < len(seg_ids) else f"seg_{index}"
-                ref = await asyncio.to_thread(
-                    _source_slice_for_window, job, sid, segment.start, segment.end, stage_dir,
-                )
+                ref = await source_slices.cut(job, sid, segment.start, segment.end)
                 if ref is None:
                     failures.append({
                         "segment": index, "cue": index + 1,
                         "segment_id": sid, "code": "dub_source_slice_missing",
                     })
                 else:
-                    # Pin it while rendering just like a saved voice profile.
-                    voice_lease.hold(ref["ref_audio"])
+                    # Existing prepared files keep their normal run lease;
+                    # recut files are owned only by the independent input scope.
+                    if not source_slices.owns(ref["ref_audio"]):
+                        voice_lease.hold(ref["ref_audio"])
                     own_refs[str(sid)] = ref
             if failures:
                 detail = {
@@ -1188,6 +1286,11 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                 }
                 yield f"data: {json.dumps(detail)}\n\n"
                 return
+        def _guard_for_refs(ref_paths):
+            if source_slices is not None and any(source_slices.owns(path) for path in ref_paths):
+                return source_slices.run_guarded
+            return run_on_gpu_pool_guarded
+
         # Strategy-transition guard: concise, stretch_video and smart_fit all
         # re-mix *natural-rate* per-segment WAVs. If the previous run used
         # strict_slot, the on-disk WAVs are slot-squeezed ("slotted") — the
@@ -2026,7 +2129,8 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                     return rendered
 
                 try:
-                    outputs = await run_on_gpu_pool_guarded(
+                    batch_guard = _guard_for_refs(prepared["ref_audio"] for _, prepared in batch)
+                    outputs = await batch_guard(
                         _render_batch,
                         what="Dub generate batch",
                         timeout=batch_timeout_s(
@@ -2161,8 +2265,9 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
                     # segment's budget instead of ending the dub; past it the
                     # busy error fails the job, never a silent gap.
                     _seg_budget = generate_timeout_s(spoken_texts[i], engine=backend)
+                    segment_guard = _guard_for_refs([own_refs.get(str(seg_id), {}).get("ref_audio")])
                     audio_tensor = await await_free_engine(
-                        lambda: run_on_gpu_pool_guarded(
+                        lambda: segment_guard(
                             lambda: _gen(
                                 spoken_texts[i], seg_lang, seg_instruct, _dur_for_tts,
                                 _num_step, req.guidance_scale, seg_speed, seg_profile, seg_effect_preset,
@@ -2843,8 +2948,14 @@ async def _run_dub(requested_job_id: str, req: DubRequest, *, planning: bool = F
         rows = []
         # Read-only inspection uses scratch space outside the job and never
         # submits a synthesis task, publishes speech, or writes job metadata.
-        with voice_leases.VoiceFileLease() as lease, tempfile.TemporaryDirectory(prefix="dub-plan-") as scratch:
-            async with contextlib.aclosing(_render("plan_" + uuid.uuid4().hex, lease, scratch)) as events:
+        with (
+            voice_leases.VoiceFileLease() as lease,
+            tempfile.TemporaryDirectory(prefix="dub-plan-") as scratch,
+            _source_slice_scope() as source_slices,
+        ):
+            async with contextlib.aclosing(
+                _render("plan_" + uuid.uuid4().hex, lease, scratch, source_slices)
+            ) as events:
                 async for event in events:
                     payload = json.loads(event[6:])
                     if payload.get("type") == "error":
@@ -2890,16 +3001,6 @@ class SegmentPreviewRequest(BaseModel):
     profile_id: Optional[str] = None
     speed: float = 1.0
     duration: Optional[float] = None
-
-
-def _close_abandoned_preview_cut(task, resources):
-    # The request no longer sees a deferred cut's result, but must keep its
-    # directory until the worker has finished writing there.
-    try:
-        if not task.cancelled():
-            task.exception()
-    finally:
-        resources.close()
 
 
 @router.post("/dub/preview-segment/{job_id}")
@@ -3007,48 +3108,25 @@ async def preview_segment(job_id: str, req: SegmentPreviewRequest):
 
     # Bounded + pool-reset on hang so a wedged preview generate can't starve the
     # GPU pool and brick the backend (#730 class). Length-scaled budget (#1190).
-    from services.model_manager import GpuJobTimeoutError, GpuPoolBusyError, generate_timeout_s
+    from services.model_manager import generate_timeout_s
 
     timeout = generate_timeout_s(spoken_text, engine=backend)
-    with contextlib.ExitStack() as stack:
-        if spoken_text.strip() and req.voice_match == "source_slice":
-            stage_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="dub-audition-"))
-            lease = stack.enter_context(voice_leases.VoiceFileLease())
-            cut = asyncio.create_task(asyncio.to_thread(
-                _source_slice_for_window, job, req.segment_id, req.start, req.end, stage_dir,
-            ))
-            try:
-                own_ref = await asyncio.shield(cut)
-            except asyncio.CancelledError:
-                resources = stack.pop_all()
-                cut.add_done_callback(lambda task: _close_abandoned_preview_cut(task, resources))
-                raise
+    if spoken_text.strip() and req.voice_match == "source_slice":
+        with _SourceSliceInputs() as source_slices:
+            own_ref = await source_slices.cut(
+                job, req.segment_id, req.start, req.end, hold_prepared=True,
+            )
             if own_ref is None:
                 raise HTTPException(status_code=422, detail={
                     "code": "dub_source_slice_missing", "message": _SOURCE_SLICE_MISSING,
                 })
-            lease.hold(own_ref["ref_audio"])
-
-        if own_ref is None:
-            audio_tensor = await run_on_gpu_pool_guarded(
+            audio_tensor = await source_slices.run_guarded(
                 _gen, what="Dub preview generate", timeout=timeout,
             )
-        else:
-            resources = stack.pop_all()
-            abandoned = False
-            try:
-                audio_tensor = await run_on_gpu_pool_guarded(
-                    _gen, what="Dub preview generate", timeout=timeout,
-                    on_abandon=resources.close,
-                )
-            except (asyncio.CancelledError, GpuJobTimeoutError, GpuPoolBusyError):
-                # If the waiter leaves before the GPU worker, the guard
-                # releases the lease and stage directory after the last read.
-                abandoned = True
-                raise
-            finally:
-                if not abandoned:
-                    resources.close()
+    else:
+        audio_tensor = await run_on_gpu_pool_guarded(
+            _gen, what="Dub preview generate", timeout=timeout,
+        )
 
     sr = backend.sample_rate
     buf = io.BytesIO()
