@@ -307,3 +307,30 @@ def test_voice_list_entries_carry_an_openai_style_id(client, profiles):
     by_id = {v["id"]: v["name"] for v in voices}
     assert by_id[profile] == f"Listed {profiles.stem}"
     assert by_id["nova"] == "Nova"
+
+
+def test_preset_style_engine_refuses_sampleless_saved_design(client, engine, profiles, monkeypatch):
+    from core.db import db_conn
+
+    monkeypatch.setattr(engine, "supports_voice_design", False, raising=False)
+    monkeypatch.setattr(engine, "supports_preset_style", True, raising=False)
+    name = f"Design {profiles.stem}"
+    pid = profiles(name)
+    with db_conn() as conn:
+        conn.execute(
+            "UPDATE voice_profiles SET kind='design', ref_audio_path=NULL WHERE id=?",
+            (pid,),
+        )
+
+    for voice in (pid, name):
+        response = _speak(client, voice)
+        assert response.status_code == 400
+        error = response.json()["error"]
+        assert error["param"] == "voice"
+        assert error["code"] == "unsupported_voice_conditioning"
+    assert engine.calls == []
+
+    # Using a preset (with the same active engine) still generates speech.
+    response = _speak(client, "Vivian")
+    assert response.status_code == 200
+    assert engine.calls[-1]["voice"] == "Vivian"

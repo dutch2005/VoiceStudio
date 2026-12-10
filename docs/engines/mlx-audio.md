@@ -179,6 +179,8 @@ default speed and duration. They do not download checkpoints. The installed
 `faster-qwen3-tts` must expose the appropriate VoiceDesign or CustomVoice
 streaming method; buffered generation assembles the same output chunks.
 The Base engine and its existing model path remain separate.
+The OpenAI-compatible speech endpoint refuses a sample-less saved design
+profile with CustomVoice rather than silently speaking with its default preset.
 
 These variants require NVIDIA CUDA. An AMD/ROCm machine can run mock-based
 contract tests; that does not verify model loading, waveform quality, or GPU
