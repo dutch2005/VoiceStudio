@@ -93,7 +93,13 @@ try {
       name: view === 'timeline' ? 'Timeline view' : 'List view',
       exact: true,
     });
+    // An accessible name alone does not make the view discoverable visually.
+    assert.equal(
+      (await toggle.innerText()).trim(),
+      view === 'timeline' ? 'Timeline view' : 'List view',
+    );
     if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
     const timingRows = page.locator('[data-slot="dub-timing-row"]');
     if (view === 'timeline') await timingRows.first().waitFor();
     else await page.waitForFunction(() => !document.querySelector('[data-slot="dub-timing-row"]'));
