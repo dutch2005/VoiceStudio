@@ -3424,6 +3424,49 @@
     "title": "IncrementalReq",
     "type": "object"
    },
+   "InlineTagCapabilities": {
+    "properties": {
+     "applies_to": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Applies To",
+      "type": "array"
+     },
+     "common": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Common",
+      "type": "array"
+     },
+     "native_reactions_by_engine": {
+      "additionalProperties": {
+       "items": {
+        "type": "string"
+       },
+       "type": "array"
+      },
+      "title": "Native Reactions By Engine",
+      "type": "object"
+     },
+     "speed_multipliers": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Speed Multipliers",
+      "type": "object"
+     },
+     "unknown": {
+      "const": "passed_through",
+      "default": "passed_through",
+      "title": "Unknown",
+      "type": "string"
+     }
+    },
+    "title": "InlineTagCapabilities",
+    "type": "object"
+   },
    "InstallModelRequest": {
     "properties": {
      "repo_id": {
@@ -5067,6 +5110,9 @@
       "default": true,
       "title": "Batch Transcription",
       "type": "boolean"
+     },
+     "inline_tags": {
+      "$ref": "#/components/schemas/InlineTagCapabilities"
      },
      "local_refinement": {
       "default": true,
