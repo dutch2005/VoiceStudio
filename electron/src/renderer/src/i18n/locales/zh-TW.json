@@ -996,6 +996,8 @@
     "narration_sources": "{{count}}條來源字幕",
     "audio_only_view": "僅音訊",
     "flow_subtitles": "有 SRT 檔案嗎？",
+    "srt_original_file": "原文 SRT",
+    "srt_translated_file": "譯文 SRT",
     "flow_srt_language": "SRT 語言",
     "flow_summary": "檢查準備內容",
     "flow_no_processing": "選擇檔案不會開始處理。請先選擇選項。",

@@ -996,6 +996,8 @@
     "narration_sources": "{{count}} स्रोत उपशीर्षक",
     "audio_only_view": "केवल ऑडियो",
     "flow_subtitles": "क्या आपके पास SRT है?",
+    "srt_original_file": "मूल SRT",
+    "srt_translated_file": "अनूदित SRT",
     "flow_srt_language": "SRT की भाषा",
     "flow_summary": "तैयारी जाँचें",
     "flow_no_processing": "फ़ाइल चुनने से प्रक्रिया शुरू नहीं होती। पहले विकल्प चुनें।",

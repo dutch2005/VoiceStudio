@@ -996,6 +996,8 @@
     "narration_sources": "元の字幕{{count}}件",
     "audio_only_view": "音声のみ",
     "flow_subtitles": "SRTファイルはありますか？",
+    "srt_original_file": "原文のSRT",
+    "srt_translated_file": "翻訳済みのSRT",
     "flow_srt_language": "SRTの言語",
     "flow_summary": "準備内容を確認",
     "flow_no_processing": "ファイルを選ぶだけでは処理は始まりません。先に設定を選んでください。",
