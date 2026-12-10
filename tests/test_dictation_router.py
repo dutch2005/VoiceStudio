@@ -64,7 +64,7 @@ def test_get_prefs_defaults(client):
     assert r.status_code == 200
     body = r.json()
     assert body == {"enabled": True, "mode": "toggle",
-                    "model_id": "sherpa-whisper-tiny", "prompt": ""}
+                    "model_id": "sherpa-whisper-tiny", "prompt": "", "asr_vocabulary": ""}
 
 
 def test_set_prefs_persists_and_validates(client):
@@ -73,12 +73,12 @@ def test_set_prefs_persists_and_validates(client):
     assert r.status_code == 200
     body = r.json()
     assert body == {"enabled": False, "mode": "hold",
-                    "model_id": "sherpa-whisper-tiny", "prompt": ""}
+                    "model_id": "sherpa-whisper-tiny", "prompt": "", "asr_vocabulary": ""}
     # Persistence: a follow-up GET sees the written values (round-trips through
     # the store the handler actually used — robust to prefs-reference swaps).
     got = client.get("/dictation/prefs").json()
     assert got == {"enabled": False, "mode": "hold",
-                   "model_id": "sherpa-whisper-tiny", "prompt": ""}
+                   "model_id": "sherpa-whisper-tiny", "prompt": "", "asr_vocabulary": ""}
 
     # Bad mode rejected.
     assert client.post("/dictation/prefs", json={"mode": "nope"}).status_code == 400
@@ -171,3 +171,13 @@ def test_readiness_honors_recorder_model_override(client, monkeypatch):
     monkeypatch.setattr(asr_backend, 'asr_model_missing_error', lambda **kw: calls.append(kw))
     assert client.get('/dictation/readiness?model_id=sherpa-zipformer-en-20m').status_code == 200
     assert calls == [{'purpose': 'dictation', 'sherpa_model_id': 'sherpa-zipformer-en-20m'}]
+
+
+def test_asr_vocabulary_is_persisted_validated_and_clearable(client):
+    endpoint = "/dictation/prefs"
+    cfg = "Nakamura\nOlaf Haas -> Olaf Hars"
+    assert client.post(endpoint, json={"asr_vocabulary": cfg}).status_code == 200
+    assert client.get(endpoint).json()["asr_vocabulary"] == cfg
+    assert client.post(endpoint, json={"asr_vocabulary": "Olaf Haas ->"}).status_code == 400
+    assert client.get(endpoint).json()["asr_vocabulary"] == cfg
+    assert client.post(endpoint, json={"asr_vocabulary": ""}).json()["asr_vocabulary"] == ""

@@ -2379,6 +2379,8 @@
     "mode_sub": "Växla: tryck en gång för att starta, igen för att stoppa. Håll: diktera medan tangenten hålls nedtryckt.",
     "mode_toggle": "Växla",
     "mode_hold": "Tryck och håll",
+    "vocabulary_label": "Ordlista för taligenkänning",
+    "vocabulary_sub": "Ange en term per rad eller använd gammalt -> nytt för en rättning.",
     "prompt_label": "Egna ord och stavningar",
     "prompt_sub": "Skriv upp namn, facktermer eller stavningar som du räknar med att säga. Faster Whisper, MLX Whisper och OpenAI-kompatibla motorer utnyttjar det; en OpenAI-kompatibel server får texten tillsammans med ditt ljud. Alla andra motorer bortser från den."
   },

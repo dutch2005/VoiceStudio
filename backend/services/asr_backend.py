@@ -4176,6 +4176,7 @@ def release_reference_asr_now() -> None:
 
 def _transcribe_reference_candidates(
     candidates: list[ASRBackend], audio_path: str, *, release_after: bool = False,
+    vocabulary=None,
 ) -> str:
     deferred = _deferred_reference_release.get()
     if deferred is not None:
@@ -4195,7 +4196,7 @@ def _transcribe_reference_candidates(
 
         return _try_reference_candidates(
             candidates, audio_path, release_after=True,
-            on_failed=drop_unhelpful, on_success=remember_winner,
+            on_failed=drop_unhelpful, on_success=remember_winner, vocabulary=vocabulary,
         )
     # Sidecars serialize ASR and TTS; release even preloaded candidates skipped
     # after the first success before loading the much larger synthesis model.
@@ -4203,7 +4204,9 @@ def _transcribe_reference_candidates(
         if release_after:
             for backend in candidates:
                 releases.callback(_release_reference_backend, backend)
-        return _try_reference_candidates(candidates, audio_path, release_after=release_after)
+        return _try_reference_candidates(
+            candidates, audio_path, release_after=release_after, vocabulary=vocabulary,
+        )
 
 
 def _release_reference_backend(backend: ASRBackend) -> None:
@@ -4217,6 +4220,7 @@ def _try_reference_candidates(
     candidates: list[ASRBackend], audio_path: str, *, release_after: bool,
     on_failed: "Callable[[ASRBackend], None] | None" = None,
     on_success: "Callable[[ASRBackend], None] | None" = None,
+    vocabulary=None,
 ) -> str:
     """First candidate that produces words wins.
 
@@ -4229,7 +4233,11 @@ def _try_reference_candidates(
     for backend in candidates:
         try:
             ensure_backend_licence(backend)
-            result = backend.transcribe(audio_path, word_timestamps=False) or {}
+            from services.asr_vocabulary import local_prompt
+            opts = transcribe_request_kwargs(
+                backend, {"initial_prompt": local_prompt(backend, vocabulary) or None},
+            ) if vocabulary and vocabulary.terms else {}
+            result = backend.transcribe(audio_path, word_timestamps=False, **opts) or {}
             candidate_text = result.get("text") or " ".join(
                 (seg.get("text") or "").strip()
                 for seg in result.get("segments", [])
@@ -4307,13 +4315,19 @@ def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str
     ``release_after`` is for serialized sidecar use only: unload all selected
     ASR weights before TTS loads, without evicting the API's shared live ASR.
     """
+    import hashlib
+    from services.asr_vocabulary import saved_vocabulary
+
+    vocabulary = saved_vocabulary()
     fingerprint = _ref_audio_fingerprint(audio_path)
+    if fingerprint is not None and vocabulary.hint:
+        fingerprint += ":" + hashlib.sha256(vocabulary.hint.encode("utf-8")).hexdigest()
     if fingerprint is not None:
         with _ref_transcript_lock:
             cached = _ref_transcript_cache.get(fingerprint)
             if cached is not None:
                 _ref_transcript_cache.move_to_end(fingerprint)
-                return cached
+                return vocabulary.correct(cached)
     deferred = _deferred_reference_release.get()
     # A recognizer that already produced words earlier in this pass is still
     # resident: try it first, so later windows never reload an unhelpful
@@ -4323,7 +4337,7 @@ def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str
     if deferred is not None and deferred.winner is not None:
         tried = deferred.winner
         text = _transcribe_reference_candidates(
-            [tried], audio_path, release_after=release_after,
+            [tried], audio_path, release_after=release_after, vocabulary=vocabulary,
         )
     if deferred is not None and deferred.candidates is not None:
         candidates = deferred.candidates
@@ -4338,6 +4352,7 @@ def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str
         # unloaded, and trying it again would reload its weights for nothing.
         text = _transcribe_reference_candidates(
             [c for c in candidates if c is not tried], audio_path, release_after=release_after,
+            vocabulary=vocabulary,
         )
     fallbacks: list[ASRBackend] = []
     if not text:
@@ -4349,6 +4364,7 @@ def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str
                 deferred.fallbacks = fallbacks
         text = _transcribe_reference_candidates(
             [f for f in fallbacks if f is not tried], audio_path, release_after=release_after,
+            vocabulary=vocabulary,
         )
 
     if not text and not candidates and not fallbacks:
@@ -4369,7 +4385,7 @@ def transcribe_reference(audio_path: str, *, release_after: bool = False) -> str
             _ref_transcript_cache.move_to_end(fingerprint)
             while len(_ref_transcript_cache) > _REF_TRANSCRIPT_CACHE_MAX:
                 _ref_transcript_cache.popitem(last=False)
-    return text or None
+    return vocabulary.correct(text) or None
 
 
 def reference_asr_installed() -> bool:

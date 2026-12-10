@@ -2381,6 +2381,8 @@
     "mode_sub": "Alterna: premere una volta per avviare, un'altra per interrompere. Tieni premuto: detta mentre si tiene premuto il tasto.",
     "mode_toggle": "Attiva/disattiva",
     "mode_hold": "Pressione prolungata",
+    "vocabulary_label": "Vocabolario del riconoscimento vocale",
+    "vocabulary_sub": "Inserisci un termine per riga o usa vecchio -> nuovo per una correzione.",
     "prompt_label": "Parole e grafie personalizzate",
     "prompt_sub": "Elenca nomi, termini tecnici o grafie che prevedi di pronunciare. Ne fanno uso Faster Whisper, MLX Whisper e i motori compatibili con OpenAI; un server compatibile con OpenAI riceve questo testo insieme al tuo audio. Tutti gli altri motori lo trascurano."
   },

@@ -212,15 +212,17 @@ def polish_dictation(
     if spoken_punctuation is None:
         spoken_punctuation = _spoken_punctuation_enabled()
     out, spoken_end = _clean(text, language, spoken_punctuation)
+    from services.asr_vocabulary import saved_vocabulary
+    vocabulary = saved_vocabulary()
     if spoken_end:
         # "hello comma" keeps the comma the speaker asked for; polish_text
         # would swap a dangling separator for a stop.
-        body = polish_text(out[:-1])
+        body = polish_text(vocabulary.correct(out[:-1]))
         # The stop polish_text added is "." or, after CJK, the fullwidth "\u3002".
         if body.endswith((".", "\u3002")) and not body.endswith(("..", "\u3002\u3002")):
             body = body[:-1]
         return body + out[-1]
-    return polish_text(out)
+    return polish_text(vocabulary.correct(out))
 
 
 def join_dictation_pieces(pieces: list[str]) -> str:

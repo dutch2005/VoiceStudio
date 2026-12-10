@@ -33,6 +33,7 @@ from api.dependencies import require_local
 from api.public_engine_metadata import public_unavailability
 from core import prefs
 from services import sherpa_dictation as sd
+from services.asr_vocabulary import PREF_KEY as VOCABULARY_KEY, local_prompt, parse_vocabulary, saved_vocabulary
 
 router = APIRouter()
 logger = logging.getLogger("omnivoice.dictation")
@@ -60,8 +61,8 @@ def dictation_prompt() -> str:
 def dictation_transcribe_kwargs(backend) -> dict:
     from services.asr_backend import transcribe_request_kwargs
 
-    hint = dictation_prompt()
-    return transcribe_request_kwargs(backend, {"initial_prompt": hint or None})
+    hint = ", ".join(filter(None, (dictation_prompt(), local_prompt(backend, saved_vocabulary()))))
+    return transcribe_request_kwargs(backend, {"initial_prompt": hint[:MAX_PROMPT_CHARS] or None})
 
 
 def _read_prefs() -> dict:
@@ -71,11 +72,13 @@ def _read_prefs() -> dict:
     mode = prefs.get(PREF_MODE, _DEFAULT_MODE)
     if mode not in _VALID_MODES:
         mode = _DEFAULT_MODE
+    vocabulary_text = prefs.get(VOCABULARY_KEY, "")
     return {
         "enabled": bool(prefs.get(PREF_ENABLED, _DEFAULT_ENABLED)),
         "mode": mode,
         "model_id": mid,
         "prompt": dictation_prompt(),
+        "asr_vocabulary": vocabulary_text if isinstance(vocabulary_text, str) else "",
     }
 
 
@@ -137,6 +140,7 @@ class DictationPrefsUpdate(BaseModel):
     mode: Optional[str] = None
     model_id: Optional[str] = None
     prompt: Optional[str] = None
+    asr_vocabulary: Optional[str] = None
 
 
 @router.post("/dictation/prefs", dependencies=[Depends(require_local)])
@@ -144,6 +148,11 @@ def set_dictation_prefs(req: DictationPrefsUpdate):
     """Persist any subset of the dictation prefs. Validates the values so a
     bad one can't wedge the capture engine."""
     canonical = None
+    if req.asr_vocabulary is not None:
+        try:
+            parse_vocabulary(req.asr_vocabulary)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     if req.mode is not None:
         if req.mode not in _VALID_MODES:
             raise HTTPException(
@@ -198,4 +207,6 @@ def set_dictation_prefs(req: DictationPrefsUpdate):
         prefs.set_(PREF_ENABLED, bool(req.enabled))
     if prompt is not None:
         prefs.set_(PREF_PROMPT, prompt)
+    if req.asr_vocabulary is not None:
+        prefs.set_(VOCABULARY_KEY, req.asr_vocabulary.strip())
     return _read_prefs()

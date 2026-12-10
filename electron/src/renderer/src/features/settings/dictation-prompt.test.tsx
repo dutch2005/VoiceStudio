@@ -95,3 +95,23 @@ describe('vocabulary hint row', () => {
     expect(hintBox()).toHaveValue('lost?');
   });
 });
+
+
+it('saves ASR vocabulary separately from the dictation-only hint', async () => {
+  server.prefs = { enabled: true, mode: 'toggle', prompt: 'Existing hint' };
+  const draft = 'Nakamura\nOlaf Haas -> Olaf Hars';
+  vi.mocked(apiJson).mockResolvedValueOnce({ asr_vocabulary: draft });
+  mount();
+  fireEvent.change(screen.getByRole('textbox', { name: 'voicePanel.vocabulary_label' }), {
+    target: { value: draft },
+  });
+  const button = screen.getAllByRole('button', { name: 'common.save' }).find((b) => !(b as HTMLButtonElement).disabled)!;
+  fireEvent.click(button);
+  await waitFor(() => {
+    expect(apiJson).toHaveBeenCalledWith(
+      '/dictation/prefs',
+      expect.objectContaining({ body: JSON.stringify({ asr_vocabulary: draft }) }),
+    );
+  });
+  expect(hintBox()).toHaveValue('Existing hint');
+});
