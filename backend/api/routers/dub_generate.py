@@ -566,11 +566,11 @@ def _source_slice_for_window(job, sid, start, end, stage_dir):
             if len(samples) != last - first:
                 return None
             rate = source.samplerate
-        # The validated job's source-language words only. Do not send the
-        # entire earlier transcript for a crop that no longer contains it.
+        # Only timestamped source words tie a transcript to this audio.
+        # Single-file subtitle imports can put target text in either text
+        # field, even when their timings exactly match the requested crop.
+        # Without timed words, leave the reference transcript to the engine.
         transcript = _text_within(row, (start, end))
-        if (row.get("start"), row.get("end")) == (start, end):
-            transcript = transcript or row.get("text_original") or row.get("text")
         path = os.path.join(stage_dir, f"source_slice_{uuid.uuid4().hex}.wav")
         sf.write(path, samples.mean(axis=1), rate)
         return {"ref_audio": path, "ref_text": transcript or None}
@@ -2892,6 +2892,16 @@ class SegmentPreviewRequest(BaseModel):
     duration: Optional[float] = None
 
 
+def _close_abandoned_preview_cut(task, resources):
+    # The request no longer sees a deferred cut's result, but must keep its
+    # directory until the worker has finished writing there.
+    try:
+        if not task.cancelled():
+            task.exception()
+    finally:
+        resources.close()
+
+
 @router.post("/dub/preview-segment/{job_id}")
 @consumer_generation
 async def preview_segment(job_id: str, req: SegmentPreviewRequest):
@@ -2997,23 +3007,48 @@ async def preview_segment(job_id: str, req: SegmentPreviewRequest):
 
     # Bounded + pool-reset on hang so a wedged preview generate can't starve the
     # GPU pool and brick the backend (#730 class). Length-scaled budget (#1190).
-    from services.model_manager import generate_timeout_s
+    from services.model_manager import GpuJobTimeoutError, GpuPoolBusyError, generate_timeout_s
+
+    timeout = generate_timeout_s(spoken_text, engine=backend)
     with contextlib.ExitStack() as stack:
         if spoken_text.strip() and req.voice_match == "source_slice":
             stage_dir = stack.enter_context(tempfile.TemporaryDirectory(prefix="dub-audition-"))
             lease = stack.enter_context(voice_leases.VoiceFileLease())
-            own_ref = await asyncio.to_thread(
+            cut = asyncio.create_task(asyncio.to_thread(
                 _source_slice_for_window, job, req.segment_id, req.start, req.end, stage_dir,
-            )
+            ))
+            try:
+                own_ref = await asyncio.shield(cut)
+            except asyncio.CancelledError:
+                resources = stack.pop_all()
+                cut.add_done_callback(lambda task: _close_abandoned_preview_cut(task, resources))
+                raise
             if own_ref is None:
                 raise HTTPException(status_code=422, detail={
                     "code": "dub_source_slice_missing", "message": _SOURCE_SLICE_MISSING,
                 })
             lease.hold(own_ref["ref_audio"])
-        audio_tensor = await run_on_gpu_pool_guarded(
-            _gen, what="Dub preview generate",
-            timeout=generate_timeout_s(spoken_text, engine=backend),
-        )
+
+        if own_ref is None:
+            audio_tensor = await run_on_gpu_pool_guarded(
+                _gen, what="Dub preview generate", timeout=timeout,
+            )
+        else:
+            resources = stack.pop_all()
+            abandoned = False
+            try:
+                audio_tensor = await run_on_gpu_pool_guarded(
+                    _gen, what="Dub preview generate", timeout=timeout,
+                    on_abandon=resources.close,
+                )
+            except (asyncio.CancelledError, GpuJobTimeoutError, GpuPoolBusyError):
+                # If the waiter leaves before the GPU worker, the guard
+                # releases the lease and stage directory after the last read.
+                abandoned = True
+                raise
+            finally:
+                if not abandoned:
+                    resources.close()
 
     sr = backend.sample_rate
     buf = io.BytesIO()

@@ -619,3 +619,164 @@ def test_source_slice_fingerprint_changes_with_edit_not_numeric_representation()
     assert (segment_fingerprint(first, voice_match="source_slice") !=
             segment_fingerprint(edited, voice_match="source_slice"))
     assert segment_fingerprint(first) == segment_fingerprint(edited)
+
+
+def test_source_slice_does_not_condition_on_target_only_subtitle_text(tmp_path):
+    from api.routers.dub_core import _carry_srt_voice_metadata
+    from api.routers.dub_generate import _source_slice_for_window
+
+    audio = tmp_path / "source.wav"
+    _write_source_slice(audio)
+    # This is the shape the single-file SRT endpoint persists, even when the
+    # caller imported a target-language file. Field names are not provenance.
+    rows, clones = _carry_srt_voice_metadata(
+        [{"start": 0.0, "end": 3.0, "text": "Bonjour, traduction seulement."}],
+        [], {},
+    )
+    job = {"audio_path": str(audio), "segments": rows, "segment_clones": clones}
+    reference = _source_slice_for_window(job, "0", 0.0, 3.0, str(tmp_path))
+    assert reference is not None
+    assert reference["ref_text"] is None
+
+
+@pytest.mark.parametrize("exit_reason", ["cancel", "timeout"])
+def test_source_slice_preview_holds_ref_until_abandoned_gpu_worker_exits(
+    tmp_path, monkeypatch, exit_reason,
+):
+    from concurrent.futures import ThreadPoolExecutor
+    from pathlib import Path
+    from threading import Event
+
+    from api.routers import dub_generate as dg
+    from core import voice_leases
+    from services.model_manager import GpuJobTimeoutError, run_on_gpu_pool_guarded
+
+    audio = tmp_path / "source.wav"
+    _write_source_slice(audio)
+    job = {"audio_path": str(audio), "segments": [{"id": "0", "start": 0.0, "end": 3.0}]}
+    allow_read = Event()
+    observations = {}
+
+    async def verify():
+        entered = asyncio.Event()
+        loop = asyncio.get_running_loop()
+
+        class Backend:
+            sample_rate = 8000
+            applies_own_mastering = True
+
+            def generate(self, *, ref_audio, **kwargs):
+                observations["path"] = Path(ref_audio)
+                loop.call_soon_threadsafe(entered.set)
+                # Model a thread that is still using its inputs after the
+                # caller stopped waiting, but cannot block test teardown.
+                if allow_read.wait(5):
+                    observations["read_while_leased"] = (
+                        voice_leases.in_use(ref_audio) and bool(Path(ref_audio).read_bytes())
+                    )
+                return torch.zeros((1, 80))
+
+        async def resolve_backend(**_kwargs):
+            return Backend()
+
+        monkeypatch.setattr(dg, "_get_job", lambda _job_id: job)
+        monkeypatch.setattr(dg, "resolve_generation_backend", resolve_backend)
+        monkeypatch.setattr(dg, "normalize_audio", lambda audio, **_kwargs: audio)
+        monkeypatch.setattr(dg, "mark_synthetic", lambda audio, *_a, **_kw: audio)
+
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            async def fast_guard(fn, **kwargs):
+                kwargs["timeout"] = 0.1 if exit_reason == "timeout" else 10
+                return await run_on_gpu_pool_guarded(fn, executor=executor, **kwargs)
+
+            monkeypatch.setattr(dg, "run_on_gpu_pool_guarded", fast_guard)
+            request = asyncio.create_task(dg.preview_segment(
+                "test-preview",
+                dg.SegmentPreviewRequest(
+                    segment_id="0", text="Hello.", voice_match="source_slice", start=0.0, end=3.0,
+                ),
+            ))
+            try:
+                await asyncio.wait_for(entered.wait(), 4)
+                path = observations["path"]
+                if exit_reason == "cancel":
+                    request.cancel()
+                expected = asyncio.CancelledError if exit_reason == "cancel" else GpuJobTimeoutError
+                with pytest.raises(expected):
+                    await request
+                assert path.is_file()
+                assert voice_leases.in_use(str(path))
+            finally:
+                allow_read.set()
+                if not request.done():
+                    request.cancel()
+                    with pytest.raises(asyncio.CancelledError):
+                        await request
+            # This executor only has one worker, so its next job proves that
+            # both the native call and its abandon callback have returned.
+            await loop.run_in_executor(executor, lambda: None)
+        assert observations["read_while_leased"]
+        assert not path.parent.exists()
+        assert not voice_leases.in_use(str(path))
+
+    asyncio.run(verify())
+
+
+def test_cancelled_source_slice_preview_keeps_stage_until_cut_finishes(monkeypatch):
+    from pathlib import Path
+    from threading import Event
+
+    from api.routers import dub_generate as dg
+
+    release = Event()
+    observations = {}
+
+    async def verify():
+        entered = asyncio.Event()
+        wrote = asyncio.Event()
+        loop = asyncio.get_running_loop()
+
+        async def resolve_backend(**_kwargs):
+            from types import SimpleNamespace
+            return SimpleNamespace(sample_rate=8000)
+
+        def recut(_job, _sid, _start, _end, stage_dir):
+            path = Path(stage_dir) / "cut.wav"
+            observations["path"] = path
+            loop.call_soon_threadsafe(entered.set)
+            if release.wait(5):
+                if path.parent.is_dir():
+                    path.write_bytes(b"fixture")
+                    observations["wrote"] = True
+                loop.call_soon_threadsafe(wrote.set)
+            return {"ref_audio": str(path)}
+
+        monkeypatch.setattr(dg, "_get_job", lambda _job_id: {"segments": []})
+        monkeypatch.setattr(dg, "resolve_generation_backend", resolve_backend)
+        monkeypatch.setattr(dg, "_source_slice_for_window", recut)
+        request = asyncio.create_task(dg.preview_segment(
+            "test-preview",
+            dg.SegmentPreviewRequest(
+                segment_id="0", text="Hello.", voice_match="source_slice", start=0.0, end=3.0,
+            ),
+        ))
+        try:
+            await asyncio.wait_for(entered.wait(), 4)
+            request.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await request
+            assert observations["path"].parent.is_dir()
+        finally:
+            release.set()
+            if not request.done():
+                request.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await request
+        await asyncio.wait_for(wrote.wait(), 4)
+        assert observations["wrote"]
+        async def wait_for_cleanup():
+            while observations["path"].parent.exists():
+                await asyncio.sleep(.01)
+        await asyncio.wait_for(wait_for_cleanup(), 4)
+
+    asyncio.run(verify())
