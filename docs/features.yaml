@@ -65,6 +65,10 @@ tts_engines:
     doc: docs/engines/confucius4-tts.md
   - id: qwen3-tts
     doc: docs/engines/mlx-audio.md
+  - id: qwen3-tts-design
+    doc: docs/engines/mlx-audio.md
+  - id: qwen3-tts-custom
+    doc: docs/engines/mlx-audio.md
   - id: ming-tts
     doc: docs/engines/ming-tts.md
   - id: pockettts
