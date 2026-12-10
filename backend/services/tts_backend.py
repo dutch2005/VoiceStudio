@@ -4223,6 +4223,8 @@ class SherpaOnnxBackend(TTSBackend):
 
 _LAZY_REGISTRY: dict[str, tuple[str, str]] = {
     "qwen3-tts": ("services.qwen_cuda", "QwenCUDABackend"),
+    "qwen3-tts-design": ("services.qwen_cuda", "QwenVoiceDesignCUDA"),
+    "qwen3-tts-custom": ("services.qwen_cuda", "QwenCustomVoiceCUDA"),
     "indextts2": ("engines.indextts", "IndexTTS2Backend"),
     # Phase 4 Plan 04-01 (GGUF-03): hardware-adaptive GGUF runtime wrapper.
     # Lazy so the import of services.tts_backend doesn't pull
@@ -4439,6 +4441,8 @@ _ENGINE_DOCS: dict[str, str] = {
     "audiocpp-drama3":      "docs/engines/audio-cpp.md",
     "cosyvoice-gguf":       "docs/engines/cosyvoice-gguf.md",
     "qwen3-tts":            "docs/engines/mlx-audio.md",
+    "qwen3-tts-design":     "docs/engines/mlx-audio.md#optional-cuda-adapter",
+    "qwen3-tts-custom":     "docs/engines/mlx-audio.md#optional-cuda-adapter",
 }
 
 
