@@ -649,12 +649,15 @@
     "encoding": "application/json",
     "fields": [
       "duration",
+      "end",
       "instruct",
       "language",
       "profile_id",
       "segment_id",
       "speed",
-      "text"
+      "start",
+      "text",
+      "voice_match"
     ],
     "query": [],
     "required": [
