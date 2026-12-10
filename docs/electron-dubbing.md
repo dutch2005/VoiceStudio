@@ -609,7 +609,7 @@ Cmd/Ctrl shortcuts expose the same operations; Cmd/Ctrl+Z in any other field (gl
 translation notes, segment Start/End) stays that field's own undo. Unit and browser regressions cover
 the full insert/delete/merge/split/undo/redo sequence and merge-to-split attribution.
 
-The transcript has two views, switched beside the cue-number jump: **List view**
+The transcript has two views, labeled directly below its toolbar: **List view**
 edits the lines, and **Timeline view** draws the same lines as a timeline that
 runs down the page. Each line is a block as tall as it is long, with its text
 inside, its start and end times beside it and its length at the end. A silence
@@ -619,8 +619,10 @@ select the line and seek the preview; double-click it or press Enter to edit its
 text in List view. Drag a block's top or bottom edge to change when the line
 starts or ends, or its grip to move the whole line; edits stop at the
 neighbouring lines and at the end of the media, and each drag is one undo step.
-The playhead moves through the block being played. The chosen view is
-remembered on this device.
+The source waveform (when available) and the playhead help place each edge.
+Cue edits change playback and dubbing timing; they do not recut previously
+extracted voice-cloning reference clips. The chosen view is remembered on
+this device.
 
 Segment checkboxes now enable one bulk edit surface without changing the selected
 line. A single operation applies a saved voice, per-segment target
